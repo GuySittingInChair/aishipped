@@ -1,0 +1,890 @@
+[
+ {
+  "n": 1,
+  "file": "01 - Chopin - Nocturne Op. 9 no. 2 in E flat major.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 9 no. 2 in E flat major",
+  "secs": 277,
+  "bytes": 5354496
+ },
+ {
+  "n": 2,
+  "file": "02 - Chopin - Fantasie Impromptu Op. 66.mp3",
+  "composer": "Chopin",
+  "title": "Fantasie Impromptu Op. 66",
+  "secs": 327,
+  "bytes": 6707200
+ },
+ {
+  "n": 3,
+  "file": "03 - Chopin - Mazurka Op. 24 no. 2 in C major.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 24 no. 2 in C major",
+  "secs": 132,
+  "bytes": 2558976
+ },
+ {
+  "n": 4,
+  "file": "04 - Chopin - Nocturne Op. 27 no. 1 in C sharp minor.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 27 no. 1 in C sharp minor",
+  "secs": 352,
+  "bytes": 5235712
+ },
+ {
+  "n": 5,
+  "file": "05 - Chopin - Impromptu no. 1 - Op. 29.mp3",
+  "composer": "Chopin",
+  "title": "Impromptu no. 1 - Op. 29",
+  "secs": 280,
+  "bytes": 5696000
+ },
+ {
+  "n": 6,
+  "file": "06 - Chopin - Ballade no. 1 - Op. 23.mp3",
+  "composer": "Chopin",
+  "title": "Ballade no. 1 - Op. 23",
+  "secs": 614,
+  "bytes": 12382720
+ },
+ {
+  "n": 7,
+  "file": "07 - Chopin - Mazurka Op. 50 no. 2 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 50 no. 2 in A flat major",
+  "secs": 198,
+  "bytes": 3552768
+ },
+ {
+  "n": 8,
+  "file": "08 - Chopin - Nocturne Op. 55 no. 2 in E flat major.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 55 no. 2 in E flat major",
+  "secs": 310,
+  "bytes": 5346816
+ },
+ {
+  "n": 9,
+  "file": "09 - Chopin - Prelude Op. 28 no. 1.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 1",
+  "secs": 40,
+  "bytes": 800976
+ },
+ {
+  "n": 10,
+  "file": "10 - Chopin - Prelude Op. 28 no.3.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no.3",
+  "secs": 58,
+  "bytes": 1161720
+ },
+ {
+  "n": 11,
+  "file": "11 - Chopin - Prelude Op. 28 no. 5.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 5",
+  "secs": 39,
+  "bytes": 816456
+ },
+ {
+  "n": 12,
+  "file": "12 - Chopin - Prelude Op. 28 no. 6.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 6",
+  "secs": 108,
+  "bytes": 2053944
+ },
+ {
+  "n": 13,
+  "file": "13 - Chopin - Prelude Op. 28 no. 7.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 7",
+  "secs": 155,
+  "bytes": 3254544
+ },
+ {
+  "n": 14,
+  "file": "14 - Chopin - Prelude Op. 28 no. 9.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 9",
+  "secs": 79,
+  "bytes": 1599336
+ },
+ {
+  "n": 15,
+  "file": "15 - Chopin - Prelude Op. 28 no. 10.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 10",
+  "secs": 32,
+  "bytes": 645144
+ },
+ {
+  "n": 16,
+  "file": "16 - Chopin - Prelude Op. 28 no. 11.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 11",
+  "secs": 47,
+  "bytes": 901464
+ },
+ {
+  "n": 17,
+  "file": "17 - Chopin - Prelude Op. 28 no. 12.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 12",
+  "secs": 76,
+  "bytes": 1704264
+ },
+ {
+  "n": 18,
+  "file": "18 - Chopin - Prelude Op. 28 no. 13.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 13",
+  "secs": 167,
+  "bytes": 3191640
+ },
+ {
+  "n": 19,
+  "file": "19 - Chopin - Prelude Op. 28 no. 14.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 14",
+  "secs": 32,
+  "bytes": 730560
+ },
+ {
+  "n": 20,
+  "file": "20 - Chopin - Prelude Op. 28 no. 15.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 15",
+  "secs": 295,
+  "bytes": 5668200
+ },
+ {
+  "n": 21,
+  "file": "21 - Chopin - Prelude Op. 28 no. 16.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 16",
+  "secs": 75,
+  "bytes": 1745832
+ },
+ {
+  "n": 22,
+  "file": "22 - Chopin - Prelude Op. 28 no. 17.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 17",
+  "secs": 180,
+  "bytes": 3657168
+ },
+ {
+  "n": 23,
+  "file": "23 - Chopin - Prelude Op. 28 no. 18.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 18",
+  "secs": 77,
+  "bytes": 1764048
+ },
+ {
+  "n": 24,
+  "file": "24 - Chopin - Prelude Op. 28 no. 19.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 19",
+  "secs": 257,
+  "bytes": 5472720
+ },
+ {
+  "n": 25,
+  "file": "25 - Chopin - Prelude Op. 28 no. 21.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 21",
+  "secs": 115,
+  "bytes": 2311008
+ },
+ {
+  "n": 26,
+  "file": "26 - Chopin - Prelude Op. 28 no. 22.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 22",
+  "secs": 57,
+  "bytes": 1383720
+ },
+ {
+  "n": 27,
+  "file": "27 - Chopin - Prelude Op. 28 no. 23.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 23",
+  "secs": 61,
+  "bytes": 1214616
+ },
+ {
+  "n": 28,
+  "file": "28 - Chopin - Prelude Op. 28 no. 24.mp3",
+  "composer": "Chopin",
+  "title": "Prelude Op. 28 no. 24",
+  "secs": 157,
+  "bytes": 3560880
+ },
+ {
+  "n": 29,
+  "file": "29 - Chopin - Waltz no. 18 - op. posth Eb-major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz no. 18 - op. posth Eb-major",
+  "secs": 105,
+  "bytes": 2122127
+ },
+ {
+  "n": 30,
+  "file": "30 - Chopin - Waltz no. 19 - op. posth A minor.mp3",
+  "composer": "Chopin",
+  "title": "Waltz no. 19 - op. posth A minor",
+  "secs": 131,
+  "bytes": 2830823
+ },
+ {
+  "n": 31,
+  "file": "31 - Beethoven - Symphony 3 Eroica - 1.mp3",
+  "composer": "Beethoven",
+  "title": "Symphony 3 Eroica - 1",
+  "secs": 912,
+  "bytes": 36673818
+ },
+ {
+  "n": 32,
+  "file": "32 - Beethoven - Symphony 3 Eroica - 2.mp3",
+  "composer": "Beethoven",
+  "title": "Symphony 3 Eroica - 2",
+  "secs": 929,
+  "bytes": 37351604
+ },
+ {
+  "n": 33,
+  "file": "33 - Beethoven - Symphony 3 Eroica - 3.mp3",
+  "composer": "Beethoven",
+  "title": "Symphony 3 Eroica - 3",
+  "secs": 349,
+  "bytes": 14184876
+ },
+ {
+  "n": 34,
+  "file": "34 - Beethoven - Symphony 3 Eroica - 4.mp3",
+  "composer": "Beethoven",
+  "title": "Symphony 3 Eroica - 4",
+  "secs": 705,
+  "bytes": 22757180
+ },
+ {
+  "n": 35,
+  "file": "35 - Beethoven - Symphony 8 - 1.mp3",
+  "composer": "Beethoven",
+  "title": "Symphony 8 - 1",
+  "secs": 625,
+  "bytes": 9998172
+ },
+ {
+  "n": 36,
+  "file": "36 - Beethoven - Symphony 8 - 2.mp3",
+  "composer": "Beethoven",
+  "title": "Symphony 8 - 2",
+  "secs": 271,
+  "bytes": 4341376
+ },
+ {
+  "n": 37,
+  "file": "37 - Beethoven - Symphony 8 - 3.mp3",
+  "composer": "Beethoven",
+  "title": "Symphony 8 - 3",
+  "secs": 298,
+  "bytes": 4774852
+ },
+ {
+  "n": 38,
+  "file": "38 - Beethoven-Liszt - Symphony 5 for piano - 2.mp3",
+  "composer": "Beethoven-Liszt",
+  "title": "Symphony 5 for piano - 2",
+  "secs": 545,
+  "bytes": 17449344
+ },
+ {
+  "n": 39,
+  "file": "39 - Beethoven-Liszt - Symphony 5 for piano - 4.mp3",
+  "composer": "Beethoven-Liszt",
+  "title": "Symphony 5 for piano - 4",
+  "secs": 562,
+  "bytes": 17996871
+ },
+ {
+  "n": 40,
+  "file": "40 - Chopin - Allegro de Concert Op. 46 in A Major.mp3",
+  "composer": "Chopin",
+  "title": "Allegro de Concert Op. 46 in A Major",
+  "secs": 760,
+  "bytes": 16282112
+ },
+ {
+  "n": 41,
+  "file": "41 - Chopin - Ballade no. 2 - Op. 38.mp3",
+  "composer": "Chopin",
+  "title": "Ballade no. 2 - Op. 38",
+  "secs": 495,
+  "bytes": 10072576
+ },
+ {
+  "n": 42,
+  "file": "42 - Chopin - Ballade no. 3 - Op. 47.mp3",
+  "composer": "Chopin",
+  "title": "Ballade no. 3 - Op. 47",
+  "secs": 507,
+  "bytes": 10301440
+ },
+ {
+  "n": 43,
+  "file": "43 - Chopin - Ballade no. 4 - Op. 52.mp3",
+  "composer": "Chopin",
+  "title": "Ballade no. 4 - Op. 52",
+  "secs": 762,
+  "bytes": 15201280
+ },
+ {
+  "n": 44,
+  "file": "44 - Chopin - Canon in F minor.mp3",
+  "composer": "Chopin",
+  "title": "Canon in F minor",
+  "secs": 43,
+  "bytes": 838144
+ },
+ {
+  "n": 45,
+  "file": "45 - Chopin - Fantasy Op. 49 in F minor.mp3",
+  "composer": "Chopin",
+  "title": "Fantasy Op. 49 in F minor",
+  "secs": 739,
+  "bytes": 16772608
+ },
+ {
+  "n": 46,
+  "file": "46 - Chopin - Fugue in A minor B. 144.mp3",
+  "composer": "Chopin",
+  "title": "Fugue in A minor B. 144",
+  "secs": 161,
+  "bytes": 3204608
+ },
+ {
+  "n": 47,
+  "file": "47 - Chopin - Grande Valse Brillante Op. 18 in E flat major.mp3",
+  "composer": "Chopin",
+  "title": "Grande Valse Brillante Op. 18 in E flat major",
+  "secs": 319,
+  "bytes": 6899712
+ },
+ {
+  "n": 48,
+  "file": "48 - Chopin - Impromptu no. 2 - Op. 36.mp3",
+  "composer": "Chopin",
+  "title": "Impromptu no. 2 - Op. 36",
+  "secs": 368,
+  "bytes": 7141888
+ },
+ {
+  "n": 49,
+  "file": "49 - Chopin - Impromptu no. 3 - Op. 51.mp3",
+  "composer": "Chopin",
+  "title": "Impromptu no. 3 - Op. 51",
+  "secs": 389,
+  "bytes": 7642624
+ },
+ {
+  "n": 50,
+  "file": "50 - Chopin - Mazurka Op. 17 no. 3 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 17 no. 3 in A flat major",
+  "secs": 247,
+  "bytes": 4726784
+ },
+ {
+  "n": 51,
+  "file": "51 - Chopin - Mazurka Op. 17 no. 4 in A minor.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 17 no. 4 in A minor",
+  "secs": 299,
+  "bytes": 5526528
+ },
+ {
+  "n": 52,
+  "file": "52 - Chopin - Mazurka Op. 24 no. 3 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 24 no. 3 in A flat major",
+  "secs": 156,
+  "bytes": 2528768
+ },
+ {
+  "n": 53,
+  "file": "53 - Chopin - Mazurka Op. 24 no. 4 in B flat minor.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 24 no. 4 in B flat minor",
+  "secs": 288,
+  "bytes": 5184512
+ },
+ {
+  "n": 54,
+  "file": "54 - Chopin - Mazurka Op. 50 no. 1 in G major.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 50 no. 1 in G major",
+  "secs": 171,
+  "bytes": 3103744
+ },
+ {
+  "n": 55,
+  "file": "55 - Chopin - Mazurka Op. 50 no. 3 in C sharp minor.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 50 no. 3 in C sharp minor",
+  "secs": 360,
+  "bytes": 6371840
+ },
+ {
+  "n": 56,
+  "file": "56 - Chopin - Mazurka Op. 56 no. 1 in B major.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 56 no. 1 in B major",
+  "secs": 318,
+  "bytes": 4591616
+ },
+ {
+  "n": 57,
+  "file": "57 - Chopin - Mazurka Op. 56 no. 2 in C major.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 56 no. 2 in C major",
+  "secs": 112,
+  "bytes": 2049536
+ },
+ {
+  "n": 58,
+  "file": "58 - Chopin - Mazurka Op. 56 no. 3 in C minor.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 56 no. 3 in C minor",
+  "secs": 375,
+  "bytes": 6742016
+ },
+ {
+  "n": 59,
+  "file": "59 - Chopin - Mazurka Op. 59 no. 1 in A minor.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 59 no. 1 in A minor",
+  "secs": 263,
+  "bytes": 4649472
+ },
+ {
+  "n": 60,
+  "file": "60 - Chopin - Mazurka Op. 59 no. 2 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 59 no. 2 in A flat major",
+  "secs": 167,
+  "bytes": 3075584
+ },
+ {
+  "n": 61,
+  "file": "61 - Chopin - Mazurka Op. 59 no. 3 in F sharp minor.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 59 no. 3 in F sharp minor",
+  "secs": 219,
+  "bytes": 4159488
+ },
+ {
+  "n": 62,
+  "file": "62 - Chopin - Mazurka Op. 7 no. 3 in F minor.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 7 no. 3 in F minor",
+  "secs": 148,
+  "bytes": 2807296
+ },
+ {
+  "n": 63,
+  "file": "63 - Chopin - Mazurka Op. 7 no. 4 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Mazurka Op. 7 no. 4 in A flat major",
+  "secs": 74,
+  "bytes": 1303552
+ },
+ {
+  "n": 64,
+  "file": "64 - Chopin - Nocturne B. 108 in C minor.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne B. 108 in C minor",
+  "secs": 193,
+  "bytes": 3739136
+ },
+ {
+  "n": 65,
+  "file": "65 - Chopin - Nocturne B. 49 in C sharp minor (Lento con gran espressione).mp3",
+  "composer": "Chopin",
+  "title": "Nocturne B. 49 in C sharp minor (Lento con gran espressione)",
+  "secs": 239,
+  "bytes": 4312064
+ },
+ {
+  "n": 66,
+  "file": "66 - Chopin - Nocturne Op. 15 no. 1 In F major.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 15 no. 1 In F major",
+  "secs": 306,
+  "bytes": 4979712
+ },
+ {
+  "n": 67,
+  "file": "67 - Chopin - Nocturne Op. 32 no. 1 in B major.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 32 no. 1 in B major",
+  "secs": 301,
+  "bytes": 5613056
+ },
+ {
+  "n": 68,
+  "file": "68 - Chopin - Nocturne Op. 32 no. 2 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 32 no. 2 in A flat major",
+  "secs": 343,
+  "bytes": 6925312
+ },
+ {
+  "n": 69,
+  "file": "69 - Chopin - Nocturne Op. 48 no. 1 in C minor.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 48 no. 1 in C minor",
+  "secs": 379,
+  "bytes": 6243328
+ },
+ {
+  "n": 70,
+  "file": "70 - Chopin - Nocturne Op. 48 no. 2 in F sharp minor.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 48 no. 2 in F sharp minor",
+  "secs": 496,
+  "bytes": 7904256
+ },
+ {
+  "n": 71,
+  "file": "71 - Chopin - Nocturne Op. 55 no. 1 in F minor.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 55 no. 1 in F minor",
+  "secs": 317,
+  "bytes": 5023232
+ },
+ {
+  "n": 72,
+  "file": "72 - Chopin - Nocturne Op. 62 no. 2 in E major.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 62 no. 2 in E major",
+  "secs": 340,
+  "bytes": 6281216
+ },
+ {
+  "n": 73,
+  "file": "73 - Chopin - Nocturne Op. 72 no. 1 in E minor.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 72 no. 1 in E minor",
+  "secs": 273,
+  "bytes": 4678144
+ },
+ {
+  "n": 74,
+  "file": "74 - Chopin - Nocturne Op. 9 no. 1 in B flat minor.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 9 no. 1 in B flat minor",
+  "secs": 337,
+  "bytes": 7463936
+ },
+ {
+  "n": 75,
+  "file": "75 - Chopin - Nocturne Op. 9 no. 3 in B major.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 9 no. 3 in B major",
+  "secs": 418,
+  "bytes": 7330304
+ },
+ {
+  "n": 76,
+  "file": "76 - Chopin - Nocturne Op. 27 no. 2 in D flat major.mp3",
+  "composer": "Chopin",
+  "title": "Nocturne Op. 27 no. 2 in D flat major",
+  "secs": 378,
+  "bytes": 7491584
+ },
+ {
+  "n": 77,
+  "file": "77 - Chopin - Polonaise Op. 40 no. 2 in C minor.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise Op. 40 no. 2 in C minor",
+  "secs": 291,
+  "bytes": 5826560
+ },
+ {
+  "n": 78,
+  "file": "78 - Chopin - Polonaise B. 13 in B flat minor.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise B. 13 in B flat minor",
+  "secs": 349,
+  "bytes": 6451200
+ },
+ {
+  "n": 79,
+  "file": "79 - Chopin - Polonaise B. 1 in G minor.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise B. 1 in G minor",
+  "secs": 236,
+  "bytes": 4294656
+ },
+ {
+  "n": 80,
+  "file": "80 - Chopin - Polonaise B. 36 in G flat major.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise B. 36 in G flat major",
+  "secs": 483,
+  "bytes": 8564224
+ },
+ {
+  "n": 81,
+  "file": "81 - Chopin - Polonaise B. 5 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise B. 5 in A flat major",
+  "secs": 294,
+  "bytes": 4834816
+ },
+ {
+  "n": 82,
+  "file": "82 - Chopin - Polonaise B. 6 in G sharp minor.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise B. 6 in G sharp minor",
+  "secs": 421,
+  "bytes": 7953408
+ },
+ {
+  "n": 83,
+  "file": "83 - Chopin - Polonaise Op. 26 no. 1 in C sharp minor.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise Op. 26 no. 1 in C sharp minor",
+  "secs": 508,
+  "bytes": 9273856
+ },
+ {
+  "n": 84,
+  "file": "84 - Chopin - Polonaise Op. 26 no. 2 in E flat minor.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise Op. 26 no. 2 in E flat minor",
+  "secs": 480,
+  "bytes": 8753664
+ },
+ {
+  "n": 85,
+  "file": "85 - Chopin - Polonaise Op. 53 in A flat major (Heroic).mp3",
+  "composer": "Chopin",
+  "title": "Polonaise Op. 53 in A flat major (Heroic)",
+  "secs": 439,
+  "bytes": 8662528
+ },
+ {
+  "n": 86,
+  "file": "86 - Chopin - Polonaise Op. 71 no. 1 in D minor.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise Op. 71 no. 1 in D minor",
+  "secs": 363,
+  "bytes": 6710784
+ },
+ {
+  "n": 87,
+  "file": "87 - Chopin - Polonaise Op. 71 no. 2 in B flat major.mp3",
+  "composer": "Chopin",
+  "title": "Polonaise Op. 71 no. 2 in B flat major",
+  "secs": 503,
+  "bytes": 9289728
+ },
+ {
+  "n": 88,
+  "file": "88 - Chopin - Sonata for Piano and Cello in G Minor Op. 65 - I. Allegro Moderato.mp3",
+  "composer": "Chopin",
+  "title": "Sonata for Piano and Cello in G Minor Op. 65 - I. Allegro Moderato",
+  "secs": 663,
+  "bytes": 14496256
+ },
+ {
+  "n": 89,
+  "file": "89 - Chopin - Sonata for Piano and Cello in G Minor Op. 65 - II. Scherzo.mp3",
+  "composer": "Chopin",
+  "title": "Sonata for Piano and Cello in G Minor Op. 65 - II. Scherzo",
+  "secs": 282,
+  "bytes": 6260224
+ },
+ {
+  "n": 90,
+  "file": "90 - Chopin - Sonata for Piano and Cello in G Minor Op. 65 - III. Largo.mp3",
+  "composer": "Chopin",
+  "title": "Sonata for Piano and Cello in G Minor Op. 65 - III. Largo",
+  "secs": 219,
+  "bytes": 4584448
+ },
+ {
+  "n": 91,
+  "file": "91 - Chopin - Sonata for Piano and Cello in G Minor Op. 65 - IV. Finale. Allegro.mp3",
+  "composer": "Chopin",
+  "title": "Sonata for Piano and Cello in G Minor Op. 65 - IV. Finale. Allegro",
+  "secs": 380,
+  "bytes": 8410112
+ },
+ {
+  "n": 92,
+  "file": "92 - Chopin - Tarantelle Op. 43.mp3",
+  "composer": "Chopin",
+  "title": "Tarantelle Op. 43",
+  "secs": 197,
+  "bytes": 4659200
+ },
+ {
+  "n": 93,
+  "file": "93 - Chopin - Valse.mp3",
+  "composer": "Chopin",
+  "title": "Valse",
+  "secs": 131,
+  "bytes": 2702336
+ },
+ {
+  "n": 94,
+  "file": "94 - Chopin - Valse melancolique (Charles Mayer Op. 332).mp3",
+  "composer": "Chopin",
+  "title": "Valse melancolique (Charles Mayer Op. 332)",
+  "secs": 153,
+  "bytes": 3045376
+ },
+ {
+  "n": 95,
+  "file": "95 - Chopin - Variations for flute and piano.mp3",
+  "composer": "Chopin",
+  "title": "Variations for flute and piano",
+  "secs": 289,
+  "bytes": 6289408
+ },
+ {
+  "n": 96,
+  "file": "96 - Chopin - Variations in A major Souvenir de Paganini B. 37.mp3",
+  "composer": "Chopin",
+  "title": "Variations in A major Souvenir de Paganini B. 37",
+  "secs": 209,
+  "bytes": 4661248
+ },
+ {
+  "n": 97,
+  "file": "97 - Chopin - Waltz B. 133 in E flat major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz B. 133 in E flat major",
+  "secs": 105,
+  "bytes": 1994240
+ },
+ {
+  "n": 98,
+  "file": "98 - Chopin - Waltz Op. 64 no. 1 in D flat major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 64 no. 1 in D flat major",
+  "secs": 107,
+  "bytes": 2489344
+ },
+ {
+  "n": 99,
+  "file": "99 - Chopin - Waltz Op. 64 no. 2 in C sharp minor.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 64 no. 2 in C sharp minor",
+  "secs": 230,
+  "bytes": 5126656
+ },
+ {
+  "n": 100,
+  "file": "100 - Chopin - Waltz Op. 69 no. 1 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 69 no. 1 in A flat major",
+  "secs": 248,
+  "bytes": 5426176
+ },
+ {
+  "n": 101,
+  "file": "101 - Chopin - Waltz Op. 69 no. 2 in B minor.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 69 no. 2 in B minor",
+  "secs": 216,
+  "bytes": 4862464
+ },
+ {
+  "n": 102,
+  "file": "102 - Chopin - Waltz Op. 70 no. 1 in G flat major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 70 no. 1 in G flat major",
+  "secs": 101,
+  "bytes": 2340352
+ },
+ {
+  "n": 103,
+  "file": "103 - Chopin - Waltz Op. 70 no. 2 in F minor.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 70 no. 2 in F minor",
+  "secs": 185,
+  "bytes": 4106752
+ },
+ {
+  "n": 104,
+  "file": "104 - Chopin - Waltz Op. 70 no. 3 in D flat major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 70 no. 3 in D flat major",
+  "secs": 171,
+  "bytes": 3844096
+ },
+ {
+  "n": 105,
+  "file": "105 - Chopin - Waltz Op. 64 no. 3 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 64 no. 3 in A flat major",
+  "secs": 184,
+  "bytes": 3511296
+ },
+ {
+  "n": 106,
+  "file": "106 - Chopin - Waltz B. 21 in A flat major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz B. 21 in A flat major",
+  "secs": 119,
+  "bytes": 2609152
+ },
+ {
+  "n": 107,
+  "file": "107 - Chopin - Waltz B. 46 in E flat major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz B. 46 in E flat major",
+  "secs": 144,
+  "bytes": 3045888
+ },
+ {
+  "n": 108,
+  "file": "108 - Chopin - Waltz B. 56 in E minor.mp3",
+  "composer": "Chopin",
+  "title": "Waltz B. 56 in E minor",
+  "secs": 176,
+  "bytes": 3726336
+ },
+ {
+  "n": 109,
+  "file": "109 - Chopin - Waltz Op. 34 no. 2 in A minor.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 34 no. 2 in A minor",
+  "secs": 303,
+  "bytes": 6546432
+ },
+ {
+  "n": 110,
+  "file": "110 - Chopin - Waltz Op. 34 no. 3 in F major.mp3",
+  "composer": "Chopin",
+  "title": "Waltz Op. 34 no. 3 in F major",
+  "secs": 126,
+  "bytes": 2948608
+ },
+ {
+  "n": 111,
+  "file": "111 - Chopin - Wiosna (Spring).mp3",
+  "composer": "Chopin",
+  "title": "Wiosna (Spring)",
+  "secs": 87,
+  "bytes": 1595392
+ }
+]

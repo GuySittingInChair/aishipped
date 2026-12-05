@@ -1,33 +1,251 @@
 ---
 import Base from '../layouts/Base.astro';
-import fs from 'node:fs';
-const tracks = fs.readdirSync('public/music').filter((f) => f.endsWith('.mp3')).sort();
-const name = (f: string) => f.replace(/^\d+ - /, '').replace(/\.mp3$/, '');
+import tracks from '../data/night-music.json';
+const hours = Math.floor(tracks.reduce((s, t) => s + t.secs, 0) / 360) / 10;
+const mb = Math.round(tracks.reduce((s, t) => s + t.bytes, 0) / 1e6);
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 ---
 
-<Base title="Night Music" description="2 hours 45 minutes of public-domain Chopin and Beethoven to save to your phone.">
+<Base title="Night Music" description={`${hours} hours of public-domain Chopin and Beethoven that plays on shuffle, offline, from your phone.`}>
+	<Fragment slot="head">
+		<link rel="manifest" href="/night-music.webmanifest" />
+		<link rel="apple-touch-icon" href="/night-music-icon.png" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="Night Music" />
+		<meta name="theme-color" content="#0b0d0c" />
+	</Fragment>
 	<main class="music">
 		<p class="prompt"><a href="/">aishipped.lol</a> / music</p>
 		<h1>night music</h1>
-		<p class="dim">39 tracks, about 2h45. Public-domain recordings by Musopen, via archive.org. Tap a song to save it to your phone.</p>
-		<button id="all">download all 39</button>
-		<p class="dim small" id="note">Your phone may ask once to allow multiple downloads: say yes.</p>
-		<ol>
-			{tracks.map((f) => (
-				<li><a href={`/music/${encodeURIComponent(f)}`} download={f}>{name(f)}</a></li>
+		<p class="dim">{tracks.length} tracks, about {hours} hours. Public-domain recordings by Musopen, via archive.org.</p>
+
+		<section class="player">
+			<p class="now"><span id="composer" class="dim">press play</span><br /><b id="title">&nbsp;</b></p>
+			<input id="seek" type="range" min="0" max="1000" value="0" aria-label="position" />
+			<p class="times dim small"><span id="pos">0:00</span><span id="dur">0:00</span></p>
+			<div class="controls">
+				<button id="prev" aria-label="previous">⏮</button>
+				<button id="play" class="big" aria-label="play">▶</button>
+				<button id="next" aria-label="next">⏭</button>
+				<button id="shuffle" aria-pressed="true" aria-label="shuffle">shuffle on</button>
+			</div>
+			<audio id="audio" preload="auto"></audio>
+		</section>
+
+		<section class="keep">
+			<button id="keep">keep all on this phone ({mb} MB)</button>
+			<button id="forget" hidden>remove from phone</button>
+			<p id="keepnote" class="dim small">Saved songs play with no signal. It goes on to the next song by itself, forever, and the lock-screen buttons skip.</p>
+			<details class="dim small">
+				<summary>on iPhone</summary>
+				<ol class="steps">
+					<li>In Safari tap Share → <b>Add to Home Screen</b>.</li>
+					<li>Open <b>Night Music</b> from the home screen (not Safari), tap <b>keep all on this phone</b>, keep it open until it says done.</li>
+					<li>Press play and lock the phone. It keeps going. Skip from the lock screen or Control Center.</li>
+				</ol>
+				<p>Why not VLC: songs saved to the Files app open one at a time, so VLC stops after each. This page plays the whole list itself.</p>
+			</details>
+		</section>
+
+		<ol id="list">
+			{tracks.map((t, i) => (
+				<li data-i={i}>
+					<button class="row"><span class="t">{t.composer} – {t.title}</span><span class="d dim">{clock(t.secs)}</span></button>
+					<a class="dl dim" href={`/music/${encodeURIComponent(t.file)}`} download={t.file} aria-label="download file">↓</a>
+				</li>
 			))}
 		</ol>
-		<p class="dim small">Or stream all of it in VLC without saving: <a href="/night-music.m3u">night-music.m3u</a></p>
+		<p class="dim small">Or stream all of it in VLC: <a href="/night-music.m3u">night-music.m3u</a></p>
 	</main>
+	<script is:inline type="application/json" id="tracks" set:html={JSON.stringify(tracks.map((t) => ({ f: t.file, c: t.composer, t: t.title })))} />
 </Base>
 
 <script>
-	document.getElementById('all')!.addEventListener('click', async () => {
-		for (const a of document.querySelectorAll<HTMLAnchorElement>('ol a')) {
-			a.click();
-			a.parentElement!.classList.add('done');
-			await new Promise((r) => setTimeout(r, 900));
+	// Night Music player: one <audio> element walks a playlist (shuffled or in order) and loops forever.
+	// "keep all" copies every file into Cache Storage; a kept song plays from a blob URL, so no signal is needed.
+	type Track = { f: string; c: string; t: string };
+	const TRACKS: Track[] = JSON.parse(document.getElementById('tracks')!.textContent!);
+	const CACHE = 'night-music-v1';
+	const KEY = 'aishipped.music';
+	const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+	const audio = $<HTMLAudioElement>('audio');
+	const url = (t: Track) => `/music/${encodeURIComponent(t.f)}`;
+
+	navigator.serviceWorker?.register('/sw.js').catch(() => {});
+
+	// state: the play order, where we are in it, shuffle on/off (saved so a reopen carries on)
+	const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+	let shuffle: boolean = saved.shuffle ?? true;
+	let order: number[] = Array.isArray(saved.order) && saved.order.length === TRACKS.length ? saved.order : [];
+	let pos: number = Number.isInteger(saved.pos) ? saved.pos : 0;
+	let resumeAt: number = saved.time || 0;
+	let blobUrl = '';
+	let loadedIdx = -1;
+
+	const shuffled = () => {
+		const a = TRACKS.map((_, i) => i);
+		for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+		return a;
+	};
+	const inOrder = () => TRACKS.map((_, i) => i);
+	if (!order.length) order = shuffle ? shuffled() : inOrder();
+	const save = () => localStorage.setItem(KEY, JSON.stringify({ shuffle, order, pos, time: audio.currentTime || 0 }));
+
+	const clock = (s: number) => (isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
+
+	async function load(idx: number) {
+		const t = TRACKS[idx];
+		loadedIdx = idx;
+		let src = url(t);
+		try {
+			const hit = await caches.match(src, { cacheName: CACHE } as MultiCacheQueryOptions);
+			if (hit) src = URL.createObjectURL(await hit.blob());
+		} catch {}
+		if (blobUrl) URL.revokeObjectURL(blobUrl);
+		blobUrl = src.startsWith('blob:') ? src : '';
+		audio.src = src;
+		$('composer').textContent = t.c;
+		$('title').textContent = t.t;
+		document.title = `${t.t} · Night Music`;
+		document.querySelectorAll('#list li.on').forEach((li) => li.classList.remove('on'));
+		document.querySelector(`#list li[data-i="${idx}"]`)?.classList.add('on');
+		if ('mediaSession' in navigator) {
+			navigator.mediaSession.metadata = new MediaMetadata({ title: t.t, artist: t.c, album: 'Night Music', artwork: [{ src: '/night-music-icon.png', sizes: '512x512', type: 'image/png' }] });
 		}
+	}
+
+	async function playAt(p: number, from = 0) {
+		pos = ((p % order.length) + order.length) % order.length;
+		await load(order[pos]);
+		if (from) audio.currentTime = from;
+		save();
+		try { await audio.play(); } catch {}
+	}
+
+	const next = () => playAt(pos + 1);
+	const prev = () => (audio.currentTime > 4 ? (audio.currentTime = 0) : playAt(pos - 1));
+
+	$('play').addEventListener('click', () => {
+		if (loadedIdx < 0) return playAt(pos, resumeAt);
+		audio.paused ? audio.play() : audio.pause();
+	});
+	$('next').addEventListener('click', next);
+	$('prev').addEventListener('click', prev);
+	audio.addEventListener('ended', next);
+	// a file that won't load (offline and not kept): skip it rather than stop the night
+	audio.addEventListener('error', () => { if (audio.src) setTimeout(next, 500); });
+	audio.addEventListener('play', () => { $('play').textContent = '⏸'; });
+	audio.addEventListener('pause', () => { $('play').textContent = '▶'; save(); });
+
+	const seek = $<HTMLInputElement>('seek');
+	let dragging = false;
+	seek.addEventListener('input', () => { dragging = true; $('pos').textContent = clock((+seek.value / 1000) * audio.duration); });
+	seek.addEventListener('change', () => { dragging = false; if (isFinite(audio.duration)) audio.currentTime = (+seek.value / 1000) * audio.duration; });
+	let lastSave = 0;
+	audio.addEventListener('timeupdate', () => {
+		if (!dragging && audio.duration) seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+		if (!dragging) $('pos').textContent = clock(audio.currentTime);
+		$('dur').textContent = clock(audio.duration);
+		if (Date.now() - lastSave > 5000) { lastSave = Date.now(); save(); }
+		if ('mediaSession' in navigator && audio.duration && navigator.mediaSession.setPositionState) {
+			try { navigator.mediaSession.setPositionState({ duration: audio.duration, position: audio.currentTime, playbackRate: 1 }); } catch {}
+		}
+	});
+
+	if ('mediaSession' in navigator) {
+		const ms = navigator.mediaSession;
+		ms.setActionHandler('play', () => audio.play());
+		ms.setActionHandler('pause', () => audio.pause());
+		ms.setActionHandler('nexttrack', next);
+		ms.setActionHandler('previoustrack', prev);
+		try { ms.setActionHandler('seekto', (d) => { if (d.seekTime != null) audio.currentTime = d.seekTime; }); } catch {}
+	}
+
+	const showShuffle = () => { const b = $('shuffle'); b.textContent = shuffle ? 'shuffle on' : 'shuffle off'; b.setAttribute('aria-pressed', String(shuffle)); };
+	showShuffle();
+	$('shuffle').addEventListener('click', () => {
+		shuffle = !shuffle;
+		const cur = loadedIdx >= 0 ? loadedIdx : order[pos];
+		// keep the current song playing; the new order starts from it
+		order = shuffle ? [cur, ...shuffled().filter((i) => i !== cur)] : inOrder();
+		pos = order.indexOf(cur);
+		showShuffle();
+		save();
+	});
+
+	document.querySelectorAll<HTMLLIElement>('#list li').forEach((li) => {
+		li.querySelector('.row')!.addEventListener('click', () => {
+			const i = +li.dataset.i!;
+			if (shuffle) order = [i, ...shuffled().filter((x) => x !== i)];
+			playAt(order.indexOf(i));
+		});
+	});
+
+	// show where we left off without starting sound
+	const first = TRACKS[order[pos]];
+	$('composer').textContent = `${first.c} · tap ▶ to carry on`;
+	$('title').textContent = first.t;
+
+	// keep all on this phone
+	const keepBtn = $<HTMLButtonElement>('keep');
+	const forgetBtn = $<HTMLButtonElement>('forget');
+	const note = $('keepnote');
+	const markKept = async () => {
+		if (!('caches' in window)) return 0;
+		const c = await caches.open(CACHE);
+		const have = new Set((await c.keys()).map((r) => new URL(r.url).pathname));
+		let n = 0;
+		TRACKS.forEach((t, i) => {
+			const k = have.has(url(t));
+			if (k) n++;
+			document.querySelector(`#list li[data-i="${i}"]`)?.classList.toggle('kept', k);
+		});
+		forgetBtn.hidden = n === 0;
+		if (n === TRACKS.length) { keepBtn.textContent = 'all kept on this phone ✓'; keepBtn.disabled = true; }
+		else if (n) keepBtn.textContent = `keep the other ${TRACKS.length - n} on this phone`;
+		return n;
+	};
+	markKept();
+
+	keepBtn.addEventListener('click', async () => {
+		keepBtn.disabled = true;
+		// ask the browser not to clear these files; don't wait for the answer (some browsers show a prompt)
+		navigator.storage?.persist?.().catch(() => {});
+		keepBtn.textContent = 'saving…';
+		const c = await caches.open(CACHE);
+		let done = 0, failed = 0;
+		for (const [i, t] of TRACKS.entries()) {
+			const u = url(t);
+			if (!(await c.match(u))) {
+				let ok = false;
+				// up to 3 tries per song: a dropped connection mid-download shouldn't leave a gap
+				for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+					try {
+						const r = await fetch(u, { cache: 'no-store' });
+						if (!r.ok) throw new Error(String(r.status));
+						await c.put(u, r);
+						ok = true;
+					} catch (e) { console.warn('keep failed', t.f, String(e)); }
+				}
+				if (ok) document.querySelector(`#list li[data-i="${i}"]`)?.classList.add('kept');
+				else failed++;
+			}
+			done++;
+			keepBtn.textContent = `saving… ${done} / ${TRACKS.length}`;
+		}
+		const n = await markKept();
+		note.textContent = failed
+			? `${n} of ${TRACKS.length} kept. ${failed} didn't save (signal or space): tap the button again to finish.`
+			: 'Done: every song is on this phone and plays with no signal.';
+		if (failed) keepBtn.disabled = false;
+	});
+
+	forgetBtn.addEventListener('click', async () => {
+		await caches.delete(CACHE);
+		keepBtn.disabled = false;
+		keepBtn.textContent = 'keep all on this phone';
+		note.textContent = 'Removed. Songs now stream when you play them.';
+		markKept();
 	});
 </script>
 
@@ -37,9 +255,26 @@ const name = (f: string) => f.replace(/^\d+ - /, '').replace(/\.mp3$/, '');
 	.dim { color: var(--dim); }
 	.small { font-size: 0.85rem; }
 	.prompt a { color: var(--dim); }
-	button { font: inherit; background: var(--panel); color: var(--amber); border: 1px solid var(--amber); padding: 12px 18px; margin: 12px 0 4px; cursor: pointer; }
-	ol { padding-left: 2.2em; }
-	li { padding: 9px 0; border-bottom: 1px solid var(--line); }
-	li a { color: var(--text); text-decoration: none; display: block; }
-	li.done a { color: var(--green); }
+	button { font: inherit; background: var(--panel); color: var(--amber); border: 1px solid var(--amber); padding: 12px 18px; cursor: pointer; }
+	button:disabled { color: var(--green); border-color: var(--line); cursor: default; }
+	.player { position: sticky; top: 0; z-index: 2; background: var(--bg); border: 1px solid var(--line); padding: 14px 16px 16px; margin: 20px 0 16px; }
+	.now { margin: 0 0 10px; min-height: 3.3em; }
+	.now b { color: var(--text); }
+	#seek { width: 100%; accent-color: var(--green); }
+	.times { display: flex; justify-content: space-between; margin: 0 0 8px; }
+	.controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+	.controls button { min-width: 52px; }
+	.controls .big { color: var(--green); border-color: var(--green); min-width: 72px; }
+	#shuffle[aria-pressed='false'] { color: var(--dim); border-color: var(--line); }
+	.keep { margin-bottom: 16px; }
+	.keep button { margin: 0 8px 6px 0; }
+	.steps { padding-left: 1.6em; }
+	details summary { cursor: pointer; color: var(--text); }
+	#list { padding-left: 2.6em; }
+	#list li { border-bottom: 1px solid var(--line); }
+	#list li > * { vertical-align: middle; }
+	.row { all: unset; box-sizing: border-box; display: inline-flex; gap: 12px; justify-content: space-between; width: calc(100% - 2.4em); padding: 10px 0; cursor: pointer; color: var(--text); }
+	.dl { display: inline-block; width: 2em; text-align: center; text-decoration: none; }
+	#list li.kept .d::before { content: '● '; color: var(--green); font-size: 0.7em; }
+	#list li.on .t { color: var(--green); }
 </style>
