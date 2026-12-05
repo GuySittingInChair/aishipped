@@ -43,7 +43,17 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 					<li>In VLC: <b>Network</b> tab → <b>Open Network Stream</b> → paste → <b>Open Network Stream</b>.</li>
 					<li>To mix any list yourself, tap the shuffle button (crossed arrows) on VLC's player screen.</li>
 				</ol>
-				<p>These stream, so they need Wi-Fi or data. For no signal, use the player below and tap <b>keep all on this phone</b>.</p>
+				<p>These stream, so they need Wi-Fi or data each time.</p>
+			</details>
+			<details class="dim small" open>
+				<summary>keep them in VLC for good (no signal needed)</summary>
+				<p>A web page can't put files into VLC on an iPhone, but a computer can, over Wi-Fi:</p>
+				<ol class="steps">
+					<li>On the phone: VLC → <b>Network</b> tab → turn on <b>Sharing via WiFi</b>. It shows an address like http://192.168.1.23.</li>
+					<li>On a computer on the same Wi-Fi, open that address in a browser and drag the songs in (or use the Night Music → iPhone VLC shortcut, which labels them first).</li>
+					<li>In VLC: <b>Audio → Albums → Night Music</b>, tap shuffle. With the labelled copies, <b>Audio → Genres</b> has Nocturnes, Preludes, Waltzes…</li>
+				</ol>
+				<p>One song from the phone alone: tap <b>→ VLC</b> next to it in the list below; VLC saves it into its library.</p>
 			</details>
 		</section>
 
@@ -79,7 +89,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 			{tracks.map((t, i) => (
 				<li data-i={i}>
 					<button class="row"><span class="t">{t.composer} – {t.title}</span><span class="d dim">{clock(t.secs)}</span></button>
-					<a class="dl dim" href={`/music/${encodeURIComponent(t.file)}`} download={t.file} aria-label="download file">↓</a>
+					<a class="dl dim" href={`vlc-x-callback://x-callback-url/download?url=${encodeURIComponent(`https://aishipped.lol/music/${encodeURIComponent(t.file)}`)}&filename=${encodeURIComponent(t.file)}`} aria-label="save into VLC">→ VLC</a>
 				</li>
 			))}
 		</ol>
@@ -313,8 +323,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 	#list { padding-left: 2.6em; }
 	#list li { border-bottom: 1px solid var(--line); }
 	#list li > * { vertical-align: middle; }
-	.row { all: unset; box-sizing: border-box; display: inline-flex; gap: 12px; justify-content: space-between; width: calc(100% - 2.4em); padding: 10px 0; cursor: pointer; color: var(--text); }
-	.dl { display: inline-block; width: 2em; text-align: center; text-decoration: none; }
+	.row { all: unset; box-sizing: border-box; display: inline-flex; gap: 12px; justify-content: space-between; width: calc(100% - 4.4em); padding: 10px 0; cursor: pointer; color: var(--text); }
+	.dl { display: inline-block; width: 4em; font-size: 0.8rem; text-align: center; text-decoration: none; }
 	#list li.kept .d::before { content: '● '; color: var(--green); font-size: 0.7em; }
 	#list li.on .t { color: var(--green); }
 </style>
