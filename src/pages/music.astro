@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import tracks from '../data/night-music.json';
+import { PLAYLISTS, playlistUrl, hours as span } from '../lib/playlists';
 const hours = Math.floor(tracks.reduce((s, t) => s + t.secs, 0) / 360) / 10;
 const mb = Math.round(tracks.reduce((s, t) => s + t.bytes, 0) / 1e6);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -19,6 +20,34 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 		<h1>night music</h1>
 		<p class="dim">{tracks.length} tracks, about {hours} hours. Public-domain recordings by Musopen, via archive.org.</p>
 
+		<section class="vlc">
+			<h2>playlists for VLC</h2>
+			<p class="dim small">Tap <b>open in VLC</b>: VLC plays the list and goes on to the next song by itself. The shuffled nights are already mixed, so they play in a different order without touching anything.</p>
+			<ul class="lists">
+				{PLAYLISTS.map((p) => (
+					<li>
+						<div class="pl"><b>{p.name}</b> <span class="dim small">{p.tracks.length} songs · {span(p.tracks)} · {p.about}</span></div>
+						<div class="acts">
+							<a class="btn go" href={`vlc-x-callback://x-callback-url/stream?url=${encodeURIComponent(playlistUrl(p.slug))}`}>open in VLC</a>
+							<button class="btn" data-copy={playlistUrl(p.slug)}>copy link</button>
+							<a class="btn" href={`/playlists/${p.slug}.m3u`} download>.m3u</a>
+						</div>
+					</li>
+				))}
+			</ul>
+			<details class="dim small">
+				<summary>if "open in VLC" does nothing</summary>
+				<ol class="steps">
+					<li>Make sure VLC is installed (VLC for Mobile, free on the App Store).</li>
+					<li>Tap <b>copy link</b> on a playlist.</li>
+					<li>In VLC: <b>Network</b> tab → <b>Open Network Stream</b> → paste → <b>Open Network Stream</b>.</li>
+					<li>To mix any list yourself, tap the shuffle button (crossed arrows) on VLC's player screen.</li>
+				</ol>
+				<p>These stream, so they need Wi-Fi or data. For no signal, use the player below and tap <b>keep all on this phone</b>.</p>
+			</details>
+		</section>
+
+		<h2>or play it here</h2>
 		<section class="player">
 			<p class="now"><span id="composer" class="dim">press play</span><br /><b id="title">&nbsp;</b></p>
 			<input id="seek" type="range" min="0" max="1000" value="0" aria-label="position" />
@@ -43,7 +72,6 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 					<li>Open <b>Night Music</b> from the home screen (not Safari), tap <b>keep all on this phone</b>, keep it open until it says done.</li>
 					<li>Press play and lock the phone. It keeps going. Skip from the lock screen or Control Center.</li>
 				</ol>
-				<p>Why not VLC: songs saved to the Files app open one at a time, so VLC stops after each. This page plays the whole list itself.</p>
 			</details>
 		</section>
 
@@ -55,7 +83,6 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 				</li>
 			))}
 		</ol>
-		<p class="dim small">Or stream all of it in VLC: <a href="/night-music.m3u">night-music.m3u</a></p>
 	</main>
 	<script is:inline type="application/json" id="tracks" set:html={JSON.stringify(tracks.map((t) => ({ f: t.file, c: t.composer, t: t.title })))} />
 </Base>
@@ -72,6 +99,13 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 	const url = (t: Track) => `/music/${encodeURIComponent(t.f)}`;
 
 	navigator.serviceWorker?.register('/sw.js').catch(() => {});
+
+	// "copy link": the playlist's address, for pasting into VLC's Open Network Stream
+	document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+		try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'copied ✓'; }
+		catch { prompt('Copy this link:', b.dataset.copy!); }
+		setTimeout(() => { b.textContent = 'copy link'; }, 2000);
+	}));
 
 	// state: the play order, where we are in it, shuffle on/off (saved so a reopen carries on)
 	const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -267,6 +301,12 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 	.controls .big { color: var(--green); border-color: var(--green); min-width: 72px; }
 	#shuffle[aria-pressed='false'] { color: var(--dim); border-color: var(--line); }
 	.keep { margin-bottom: 16px; }
+	h2 { color: var(--amber); font-size: 1.05rem; margin: 28px 0 6px; }
+	.lists { list-style: none; padding: 0; margin: 10px 0; }
+	.lists li { border-bottom: 1px solid var(--line); padding: 10px 0; }
+	.acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+	.btn { font: inherit; font-size: 0.9rem; background: var(--panel); color: var(--amber); border: 1px solid var(--amber); padding: 8px 12px; text-decoration: none; cursor: pointer; }
+	.btn.go { color: var(--green); border-color: var(--green); }
 	.keep button { margin: 0 8px 6px 0; }
 	.steps { padding-left: 1.6em; }
 	details summary { cursor: pointer; color: var(--text); }
