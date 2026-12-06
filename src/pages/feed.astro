@@ -224,34 +224,49 @@ const sources = [
 	// change the order, and "already seen" is ignored. Same seed + same build + same sliders and never-show
 	// list = the same cards in the same order, on any device.
 	const params = new URLSearchParams(location.search);
-	const SEED = /^\d{1,9}$/.test(params.get('seed') ?? '') ? +params.get('seed')! : null;
-	// ---- random numbers, written out as plain arithmetic -------------------------
-	// Every source keeps its own sequence of whole numbers:
-	//     x(next) = (800137 × x + c) mod 4294967296          (4294967296 = 2^32)
-	// Full period: 800137 − 1 = 800136 is divisible by 4, and every c below is odd, so each source's sequence
-	// passes through all 4,294,967,296 values once before it repeats (Hull–Dobell theorem).
-	// Exact in JavaScript: 800137 × 4294967295 + c is about 3.4 × 10^15, under 2^53, so no rounding ever happens.
-	// A draw uses x / 2^32, i.e. the TOP bits of x; the bottom bits of this kind of sequence repeat quickly
-	// (the last bit just alternates 0,1,0,1), so they are never used on their own.
-	const M32 = 4294967296, A = 800137;
-	// the master seed: from the link (?seed=N) or, with no seed in the link, the clock at the moment the page opened
-	const MASTER = SEED ?? Date.now() % M32;
-	type Seq = { name: string; start: number; c: number; x: number; draws: number };
+	// a link seed is up to 40 digits (old 1–9 digit links still work, but give different cards than before)
+	const SEED = /^\d{1,40}$/.test(params.get('seed') ?? '') ? params.get('seed')! : null;
+	// ---- random numbers: Blum Blum Shub ------------------------------------------
+	// N = p × q, where p and q are two secret 1024-bit "safe" primes (p = 2p' + 1 with p' prime, and p ≡ q ≡ 3 mod 4).
+	// Only the 2048-bit product N is in this file: p and q were generated with `openssl prime -safe`, multiplied,
+	// and thrown away without ever being saved. Every sequence is
+	//     x(next) = x² mod N
+	// and each step gives out only its lowest 11 bits (about log2(log2 N), the amount proven safe to reveal).
+	// Three steps make one 32-bit draw. Predicting the next bits, or running a sequence backwards from what it
+	// gave out, is as hard as factoring N, which nobody can do for a 2048-bit number (Blum, Blum & Shub, 1986).
+	const N = 0xb979d36a0107763c11086817976acc9985921c461b26db7126091605dc3bc6000b20979ebb34dc1f9d8f3041a37bf9f59cf4c8ee389db674b37d193f2811c5612310321921fe17404147bdf2d2b1a3464189fd018b1892f7e793fd3674816606c63c6f799b2f9260e03e1ecc2cef6f1058cd1d0aaea2524afeb58dc6b8816a194a0807413f7cea4fdb4948fe7bdd911efd64f604682d989006f22cd0c69eee25ec210aba6aba8866f8ae6d74c4e0fb5281f9367fde21ad87946427d62e9007f2159c1b793da111dffd03870aef0560b3439048ec5c879273dcaa0ba2c6833b8410c22b219fc9abe03f1a2c5aeda56829c75bac1410c43a442d3313e985565249n;
+	const OUT_BITS = 11n, OUT_MASK = (1n << OUT_BITS) - 1n;
+	// ---- the starting key -----------------------------------------------------------
+	// Without a link seed: 32 bytes from the browser's cryptographic random source (crypto.getRandomValues),
+	// new on every visit. With a link seed: the seed's digits, so the same link gives the same cards.
+	// Either way the input is stretched with PBKDF2-SHA-256 for 600,000 rounds into a 512-bit key. That is
+	// deliberately slow (a fraction of a second, once per page), so anyone trying to guess seeds pays that for every guess.
+	const ROUNDS = 600_000;
+	const enc = new TextEncoder();
+	const entropy = SEED !== null ? enc.encode(`seed:${SEED}`) : crypto.getRandomValues(new Uint8Array(32));
+	const keyT0 = performance.now();
+	const baseKey = await crypto.subtle.importKey('raw', entropy, 'PBKDF2', false, ['deriveBits']);
+	const keyBits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('aishipped.lol feed v2'), iterations: ROUNDS }, baseKey, 512));
+	const KEY = keyBits.reduce((k, b) => (k << 8n) | BigInt(b), 0n);
+	const keyMs = Math.round(performance.now() - keyT0);
+	type Seq = { name: string; x: bigint; draws: number };
 	const seqs: Record<string, Seq> = {};
-	// a source's name as a number: h = h × 31 + (code of each letter), mod 2^32
-	const nameNumber = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + ch.codePointAt(0)!) % M32; return h; };
+	// a sequence's name as a number: h = h × 31 + (code of each letter), mod 2^64
+	const nameNumber = (s: string) => { let h = 0n; for (const ch of s) h = (h * 31n + BigInt(ch.codePointAt(0)!)) & 0xffffffffffffffffn; return h; };
 	function seq(name: string): Seq {
 		if (seqs[name]) return seqs[name];
-		const h = nameNumber(name);
-		const start = (MASTER * A + h) % M32; // this source's own seed
-		const s: Seq = { name, start, c: (2 * h + 1) % M32, x: start, draws: 0 }; // c = 2h + 1 is always odd, and differs per source
-		// step 4 times before the first draw: seeds next to each other (5 and 6) start close together, and
-		// each step multiplies that gap by 800137, so after 4 steps it is spread over the whole range
-		for (let i = 0; i < 4; i++) s.x = (A * s.x + s.c) % M32;
-		return (seqs[name] = s);
+		// this sequence's own start: the key with its name above it, squared mod N (a square, so it lies on a long cycle)
+		let s = (KEY + (nameNumber(name) << 512n)) % N;
+		if (s < 2n) s += 2n;
+		return (seqs[name] = { name, x: (s * s) % N, draws: 0 });
 	}
-	// one draw from a sequence: a number from 0 up to (not including) 1
-	const step = (s: Seq) => { s.x = (A * s.x + s.c) % M32; s.draws++; return s.x / M32; };
+	// one draw: square three times, keep 11 bits from each, use 32 of the 33 → a number from 0 up to (not including) 1
+	const step = (s: Seq) => {
+		let out = 0n;
+		for (let i = 0; i < 3; i++) { s.x = (s.x * s.x) % N; out = (out << OUT_BITS) | (s.x & OUT_MASK); }
+		s.draws++;
+		return Number(out & 0xffffffffn) / 4294967296;
+	};
 	// whichever source is filling right now draws from its own sequence (refill() sets this; fills run one at a time)
 	let cur = seq('other');
 	const rnd = () => step(cur);
@@ -1037,12 +1052,12 @@ const sources = [
 		let used = ''; // which of this source's numbers the fill drew, for "why am I seeing this?"
 		s.pending ??= (fillTurn = fillTurn.catch(() => {}).then(async () => {
 			const q = cur = seq(id);
-			const d0 = q.draws, x0 = q.x;
+			const d0 = q.draws;
 			try { return await fill(); } finally {
 				cur = seq('other');
 				used = q.draws > d0
-					? `the "${id}" sequence (seed ${q.start}, c ${q.c}) drew numbers ${d0 + 1}–${q.draws} for this batch, stepping x = (800137 × x + ${q.c}) mod 4294967296 from x = ${x0} to x = ${q.x}`
-					: `the "${id}" sequence (seed ${q.start}) drew no numbers for this batch: this source gave its cards in its own order`;
+					? `the "${id}" sequence drew numbers ${d0 + 1}–${q.draws} for this batch (${3 * (q.draws - d0)} squarings x → x² mod N, 11 bits kept from each)`
+					: `the "${id}" sequence drew no numbers for this batch: this source gave its cards in its own order`;
 			}
 		}) as Promise<Card[]>)
 			.then((cards) => {
@@ -1126,7 +1141,7 @@ const sources = [
 		// the walk: subtract each source's weight in turn; the source where it drops below 0 is the pick
 		let below = 0;
 		for (const [id, v] of live) {
-			if ((r -= v) < 0) return { id, why: `${isRaw() && RAW[id] ? 'uncurated: a random item from all of' : 'drawn at random from'} ${SOURCES[id].name}: weight ${v} of ${total} (${Math.round((v / total) * 100)}%) · how: draw number ${ws.draws} of the "which source" sequence gave x = ${ws.x}, and ${ws.x} ÷ 4294967296 = ${u.toFixed(6)}; × total weight ${total} = ${(u * total).toFixed(2)}, which lands in ${SOURCES[id].name}'s slot from ${below} to ${below + v}` };
+			if ((r -= v) < 0) return { id, why: `${isRaw() && RAW[id] ? 'uncurated: a random item from all of' : 'drawn at random from'} ${SOURCES[id].name}: weight ${v} of ${total} (${Math.round((v / total) * 100)}%) · how: draw number ${ws.draws} of the "which source" sequence (Blum Blum Shub, 3 squarings mod N) gave ${u.toFixed(6)}; × total weight ${total} = ${(u * total).toFixed(2)}, which lands in ${SOURCES[id].name}'s slot from ${below} to ${below + v}` };
 			below += v;
 		}
 		return null;
@@ -1569,7 +1584,7 @@ const sources = [
 		return rank(letterOf(ka)) - rank(letterOf(kb)) || ka.localeCompare(kb, 'en', { sensitivity: 'base', numeric: true });
 	};
 	const cut = (t: string) => (t.length > 50 ? t.slice(0, 50) + '…' : t);
-	const seedNote = () => ` · master seed ${MASTER}${SEED !== null ? ' (from the link)' : ' (from the clock when this page opened)'}`;
+	const seedNote = () => ` · ${SEED !== null ? `key from link seed ${SEED}` : 'key from 32 cryptographically random bytes, new this visit'} (PBKDF2-SHA-256, ${ROUNDS.toLocaleString('en')} rounds)`;
 	let inFlight = 0;
 	const batch: [Card, string][] = [];
 	const carry: [Card, string][] = []; // "more like this" cards waiting for the next chapter
@@ -1588,7 +1603,7 @@ const sources = [
 			// shuffle with this chapter's own random numbers from the seed, so earlier chapters never shift later ones
 			const r = seq(`chapter ${chapter}`);
 			for (let i = n - 1; i > 0; i--) { const j = Math.floor(step(r) * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
-			pos = cards.map(() => `placed by shuffling the chapter with the "chapter ${chapter}" sequence (seed ${r.start}, c ${r.c})`);
+			pos = cards.map(() => `placed by shuffling the chapter with the "chapter ${chapter}" sequence (Blum Blum Shub mod N)`);
 		}
 		let last = '';
 		cards.forEach(([card, why], i) => {
@@ -1738,17 +1753,17 @@ const sources = [
 	}
 	const shuffleBtn = document.getElementById('shuffleBtn')!;
 	shuffleBtn.classList.toggle('on', order === 'shuffle');
-	shuffleBtn.addEventListener('click', () => setURL({ seed: String(1 + Math.floor(step(seq('new seed button')) * 999_999_999)), order: 'shuffle' }));
+	shuffleBtn.addEventListener('click', () => setURL({ seed: String(crypto.getRandomValues(new BigUint64Array(1))[0] % 10n ** 19n + 1n), order: 'shuffle' }));
 	// every sequence in use: its name, its seed (start), its odd c, how many draws so far, and where it is now
 	const seedTable = document.createElement('details');
 	seedTable.className = 'seeds';
 	const showSeeds = () => {
 		const ids = Object.keys(SOURCES).filter((id) => enabled(id) && weights()[id] > 0);
 		for (const id of ids) seq(id);
-		const rows = Object.values(seqs).map((s) => `<tr><td>${s.name}</td><td>${s.start}</td><td>${s.c}</td><td>${s.draws}</td><td>${s.x}</td></tr>`).join('');
-		seedTable.innerHTML = `<summary>master seed <b>${MASTER}</b>${SEED === null ? ' (from the clock when this page opened; a new one every visit)' : ' (from the link)'} · each source's own seed</summary>
-			<p>x(next) = (800137 × x + c) mod 4294967296 · a source's seed = (master × 800137 + its name as a number) mod 4294967296 · c = 2 × (its name as a number) + 1</p>
-			<table><tr><th>sequence</th><th>seed</th><th>c</th><th>draws</th><th>x now</th></tr>${rows}</table>`;
+		const rows = Object.values(seqs).map((s) => `<tr><td>${s.name}</td><td>${s.draws}</td><td>${s.draws * 3}</td></tr>`).join('');
+		seedTable.innerHTML = `<summary>random numbers: Blum Blum Shub, ${SEED === null ? 'key from 32 cryptographically random bytes (a new one every visit)' : `key from link seed <b>${SEED}</b>`} · stretched by ${ROUNDS.toLocaleString('en')} rounds of PBKDF2 in ${keyMs} ms</summary>
+			<p>x(next) = x² mod N, N = p × q (two secret 1024-bit primes; only N is public) · 11 bits kept per squaring, 3 squarings per draw · each sequence starts at (key + its name × 2^512)² mod N · the key and the x values stay hidden, so the sequences can't be predicted from this page</p>
+			<table><tr><th>sequence</th><th>draws</th><th>squarings</th></tr>${rows}</table>`;
 	};
 	seedTable.addEventListener('toggle', showSeeds);
 	setInterval(() => { if (seedTable.open) showSeeds(); }, 2000);
