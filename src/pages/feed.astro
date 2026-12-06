@@ -743,7 +743,8 @@ const sources = [
 	}
 
 	// Library of Congress photos with a date, split into year spans the API can page through (≤ 100,000 each),
-	// counted at this site's last build. Its undated photos can't be reached by any query, so they aren't numbered.
+	// counted at this site's last build. Its undated photos can't be reached by any query, so they aren't numbered;
+	// a photo dated across a range (1900–1920) matches every span it overlaps, so it can hold two numbers.
 	type LocYears = { total: number; dated: number; sections: { from: number; to: number; n: number }[] };
 	let locY: LocYears | undefined;
 	const locYears = once(async () => (locY = await getJSON('/numbers/loc-years.json') as LocYears));
@@ -754,7 +755,7 @@ const sources = [
 			const d = await getJSON(`https://www.loc.gov/photos/?${qs({ fo: 'json', c: 1, sp: j, fa: 'online-format:image', dates: `${s.from}/${s.to}` })}`);
 			return (await history(d))[0];
 		}),
-		what: (k) => { const { s, j } = sectionOf(locY!.sections, k); return `Library of Congress dated photo № ${fmt(k)} of ${fmt(locY!.dated)} (№ ${fmt(j)} of ${fmt(s.n)} dated ${s.from}–${s.to}; its ${fmt(locY!.total - locY!.dated)} undated photos can't be reached by number)`; },
+		what: (k) => { const { s, j } = sectionOf(locY!.sections, k); return `Library of Congress dated photo № ${fmt(k)} of ${fmt(locY!.dated)} (№ ${fmt(j)} of ${fmt(s.n)} dated ${s.from}–${s.to}; undated photos can't be reached by number, and one dated across several years can sit in two spans)`; },
 	};
 	const historySource = () => (fixedData ? history() : numbered(HISTORY));
 
