@@ -1,0 +1,169 @@
+// Build-time numbering for the feed sources whose APIs can't jump straight to "item number k".
+// Writes public/numbers/:
+//   commons-featured.txt  every Featured Picture on Wikimedia Commons, as sorted page IDs (base-36 gaps),
+//                         so item k is simply the k-th ID in the list
+//   loc-years.json        Library of Congress photos split into year sections of at most 100,000
+//                         (the deepest its API will page); item k = section by running total, then position
+//   records-sections.json the Internet Archive's 78rpm records (Great 78 Project) split by how their identifier
+//                         starts (78_a…, 78_b…, longer prefixes where needed) into sections of at most 20,000: the
+//                         API reaches 10,000 deep, from the front (identifier A→Z) or the back (Z→A)
+//   wellcome-N.txt        Wellcome Collection images with an open licence (public domain mark, CC0, CC BY) and a
+//                         title, from its full weekly catalogue download, sorted by image ID, 10,000 per file
+//   vam-max.json          the highest V&A object number (O1, O2, …) in use; the feed draws O-numbers up to it
+// Run: node scripts/numbers.mjs   (the weekly snapshot workflow runs it too)
+import { mkdir, writeFile } from 'node:fs/promises';
+import { createGunzip } from 'node:zlib';
+import { createInterface } from 'node:readline';
+import { Readable } from 'node:stream';
+
+const UA = { 'User-Agent': 'aishipped-feed/1.0 (https://aishipped.lol; build numbering)' };
+const out = new URL('../public/numbers/', import.meta.url);
+await mkdir(out, { recursive: true });
+const get = async (url, tries = 6) => {
+	for (let i = 1; ; i++) {
+		try {
+			const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(90000) });
+			if (!r.ok) throw new Error(`${r.status} ${url}`);
+			return await r.json();
+		} catch (e) { if (i >= tries) throw e; await new Promise((ok) => setTimeout(ok, (/^429/.test(e.message) ? 20000 : 3000) * i)); }
+	}
+};
+// run jobs a few at a time, to be polite to each host
+const pool = async (items, n, fn) => {
+	const res = new Array(items.length); let next = 0;
+	await Promise.all(Array.from({ length: n }, async () => { while (next < items.length) { const i = next++; res[i] = await fn(items[i]); } }));
+	return res;
+};
+
+// ---- Commons: every featured picture ----------------------------------------------------
+async function commons() {
+	const ids = [];
+	let cont = '';
+	do {
+		const d = await get(`https://commons.wikimedia.org/w/api.php?action=query&format=json&list=categorymembers&cmtitle=Category:Featured_pictures_on_Wikimedia_Commons&cmtype=file&cmprop=ids&cmlimit=500${cont}`);
+		for (const m of d.query.categorymembers) ids.push(m.pageid);
+		cont = d.continue?.cmcontinue ? `&cmcontinue=${encodeURIComponent(d.continue.cmcontinue)}` : '';
+	} while (cont);
+	ids.sort((a, b) => a - b);
+	await writeFile(new URL('commons-featured.txt', out), ids.map((v, i) => (v - (ids[i - 1] ?? 0)).toString(36)).join(','));
+	console.log(`numbers: commons featured pictures ${ids.length}`);
+}
+
+// ---- Library of Congress: photos by year --------------------------------------------------
+const LOC = 'https://www.loc.gov/photos/?fo=json&c=1&fa=online-format:image&at=pagination.of';
+// with at=pagination.of the answer comes back flat: { "pagination.of": n }
+const locOf = (d) => d['pagination.of'] ?? d.pagination?.of ?? 0;
+// loc.gov blocks a client for about an hour after bursts, so one request at a time, 2 seconds apart
+const nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const locCount = async (from, to) => { await nap(2000); return locOf(await get(`${LOC}&dates=${from}/${to}`)); };
+async function loc() {
+	const total = locOf(await get(LOC));
+	// start with wide spans, split any span over the limit into halves until every piece fits
+	const LIMIT = 100000;
+	let spans = [[1000, 1499], [1500, 1599], [1600, 1699], [1700, 1799], ...Array.from({ length: 23 }, (_, i) => [1800 + i * 10, 1809 + i * 10]), [2030, 2099]];
+	const done = [];
+	while (spans.length) {
+		const counted = await pool(spans, 1, async ([a, b]) => [a, b, await locCount(a, b)]);
+		spans = [];
+		for (const [a, b, n] of counted) {
+			if (!n) continue;
+			if (n <= LIMIT) done.push({ from: a, to: b, n });
+			else if (a === b) throw new Error(`LoC year ${a} alone has ${n} photos, over ${LIMIT}`);
+			else { const m = Math.floor((a + b) / 2); spans.push([a, m], [m + 1, b]); }
+		}
+	}
+	done.sort((x, y) => x.from - y.from);
+	const dated = done.reduce((s, x) => s + x.n, 0);
+	await writeFile(new URL('loc-years.json', out), JSON.stringify({ total, dated, sections: done }));
+	console.log(`numbers: LoC ${dated} dated photos of ${total}, in ${done.length} sections`);
+}
+
+// ---- Internet Archive: 78rpm records by identifier prefix -----------------------------------
+// (by year doesn't work: 104,412 of them have no year.) Identifiers match case-insensitively here.
+const IA = 'https://archive.org/advancedsearch.php?fl[]=identifier&rows=0&output=json&q=';
+const iaCount = async (q) => { const d = await get(IA + encodeURIComponent(q)); if (!d.response) throw new Error(`${q}: ${JSON.stringify(d).slice(0, 200)}`); return d.response.numFound; };
+const CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789_'.split(''); // a hyphen in a wildcard query breaks the archive's search
+async function records() {
+	const total = await iaCount('collection:georgeblood');
+	const LIMIT = 20000;
+	const sections = [];
+	// split a prefix into: the exact identifier (if one is just the prefix), prefix + each character, and
+	// "the rest" (prefix followed by any other character), so nothing falls through the gaps
+	const rest = (p) => `identifier:${p}* AND NOT identifier:${p} AND NOT (${CHARS.map((c) => `identifier:${p}${c}*`).join(' OR ')})`;
+	async function split(p) {
+		const [exact, others] = await Promise.all([iaCount(`collection:georgeblood AND identifier:${p}`), iaCount(`collection:georgeblood AND ${rest(p)}`)]);
+		if (exact) sections.push({ q: `identifier:${p}`, label: p, n: exact });
+		if (others) { if (others > LIMIT) throw new Error(`"${p}" + other characters has ${others}`); sections.push({ q: rest(p), label: `${p} + other characters`, n: others }); }
+		return CHARS.map((c) => p + c);
+	}
+	let prefixes = await split('78_');
+	while (prefixes.length) {
+		const counted = await pool(prefixes, 2, async (p) => [p, await iaCount(`collection:georgeblood AND identifier:${p}*`)]);
+		prefixes = [];
+		for (const [p, n] of counted) {
+			if (!n) continue;
+			if (n <= LIMIT) sections.push({ q: `identifier:${p}*`, label: `${p}…`, n });
+			else prefixes.push(...await split(p));
+		}
+	}
+	const other = await iaCount('collection:georgeblood AND NOT identifier:78_*');
+	if (other) sections.push({ q: 'NOT identifier:78_*', label: 'other identifiers', n: other });
+	sections.sort((a, b) => a.label.localeCompare(b.label));
+	const counted = sections.reduce((a, s) => a + s.n, 0);
+	await writeFile(new URL('records-sections.json', out), JSON.stringify({ total, counted, sections }));
+	console.log(`numbers: 78s ${counted} of ${total} in ${sections.length} sections${counted !== total ? ' (MISMATCH: the collection changed while counting, or sections overlap)' : ''}`);
+}
+
+// ---- Wellcome Collection: every openly licensed image -----------------------------------------
+const WELLCOME_OPEN = new Set(['pdm', 'cc-0', 'cc-by']);
+async function wellcome() {
+	const r = await fetch('https://data.wellcomecollection.org/catalogue/v2/images.json.gz', { headers: UA, signal: AbortSignal.timeout(600000) });
+	if (!r.ok) throw new Error(`${r.status} wellcome download`);
+	const ids = [];
+	let all = 0;
+	for await (const line of createInterface({ input: Readable.fromWeb(r.body).pipe(createGunzip()) })) {
+		if (!line.trim()) continue;
+		all++;
+		const d = JSON.parse(line);
+		const loc = d.locations?.find((l) => /info\.json$/.test(l.url));
+		if (loc && WELLCOME_OPEN.has(loc.license?.id) && d.source?.title) ids.push(d.id);
+	}
+	ids.sort();
+	const PER = 10000;
+	const files = Math.ceil(ids.length / PER);
+	for (let i = 0; i < files; i++) await writeFile(new URL(`wellcome-${i}.txt`, out), ids.slice(i * PER, (i + 1) * PER).join(','));
+	await writeFile(new URL('wellcome.json', out), JSON.stringify({ total: ids.length, per: PER, files, catalogue: all }));
+	console.log(`numbers: wellcome ${ids.length} open images of ${all}, ${files} files`);
+}
+
+// ---- V&A: the highest object number in use -------------------------------------------------------
+// O-numbers are mostly in use (about 7 in 10) but with long gaps, so look in blocks: a block "exists" if
+// any of 8 consecutive numbers does
+const vamHas = async (n) => (await fetch(`https://api.vam.ac.uk/v2/museumobject/O${n}`, { headers: UA, signal: AbortSignal.timeout(30000) })).ok;
+const vamBlock = async (n) => (await pool(Array.from({ length: 8 }, (_, i) => n + i), 4, vamHas)).some(Boolean);
+async function vam() {
+	let top = 0;
+	for (const step of [50000, 2000, 50]) {
+		const from = top || 1000000;
+		const points = Array.from({ length: step === 50000 ? 40 : 26 }, (_, i) => from + i * step);
+		const hits = await pool(points, 2, async (n) => [n, await vamBlock(n)]);
+		top = Math.max(top, ...hits.filter(([, ok]) => ok).map(([n]) => n));
+	}
+	// then one by one, 200 at a time, until a whole 200 in a row are missing
+	let max = top;
+	for (let from = top; ; from += 200) {
+		const got = await pool(Array.from({ length: 200 }, (_, i) => from + i), 4, async (n) => [n, await vamHas(n)]);
+		const found = got.filter(([, ok]) => ok).map(([n]) => n);
+		if (!found.length) break;
+		max = Math.max(max, ...found);
+	}
+	await writeFile(new URL('vam-max.json', out), JSON.stringify({ max }));
+	console.log(`numbers: V&A highest object number found O${max}`);
+}
+
+const jobs = { commons, loc, records, wellcome, vam };
+const only = process.argv.slice(2);
+for (const [name, fn] of Object.entries(jobs)) {
+	if (only.length && !only.includes(name)) continue;
+	try { await fn(); } catch (e) { console.warn(`numbers ${name}: ${e.message}`); process.exitCode = 1; }
+}

@@ -1,43 +1,32 @@
 ---
 import Base from '../layouts/Base.astro';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 
 // snapshot counts are baked into the page so the first fetch needs no round trip
 let snaps = '{}';
 try { snaps = readFileSync('public/data/manifest.json', 'utf8'); } catch {}
 
-// one batch per source baked into the HTML, so the first screen needs no requests at all. Which batch is
-// chosen by the snapshot's contents, not chance, so building the same commit twice gives the same page
-// (scripts/verify-live.mjs depends on that); it still changes whenever the snapshot is refreshed.
-const start: Record<string, unknown> = {};
-const choose = (src: string, n: number) => createHash('sha256').update(snaps + src).digest().readUInt32BE(0) % n;
-for (const [src, n] of Object.entries(JSON.parse(snaps) as Record<string, number>)) {
-	if (!n || !['nature', 'poems', 'featured', 'history', 'art', 'photos'].includes(src)) continue;
-	try { start[src] = JSON.parse(readFileSync(`public/data/${src}-${choose(src, n)}.json`, 'utf8')); } catch {}
-}
-const startJSON = JSON.stringify(start).replace(/</g, '\\u003c');
 
 const sources = [
-	['art', 'art', 'public-domain paintings, prints and objects from the Art Institute of Chicago', 3],
-	['nature', 'nature', 'the most-loved wildlife photos on iNaturalist, identified by people who know', 3],
+	['art', 'art', 'public-domain paintings, prints and objects from the Cleveland Museum of Art and the Art Institute of Chicago, drawn by number', 3],
+	['nature', 'nature', 'the 10,000 most-voted wildlife photos on iNaturalist, identified by people who know, drawn by rank', 3],
 	['featured', 'wikipedia: best of', 'featured articles, pictures of the day, "did you know" and on-this-day, from a random day since 2016', 3],
-	['random', 'wikipedia: random', 'a truly random article. most are small. some are wonderful', 2],
+	['random', 'wikipedia: random', 'a truly random article, drawn by page ID. most are small. some are wonderful', 2],
 	['poems', 'poems', 'off by default: short public-domain poems, mostly old English-language poets', 0],
 	['photos', 'photos', 'featured pictures on Wikimedia Commons, voted the best of 100 million files', 3],
-	['history', 'old photos', 'photographs from the Library of Congress, mostly 1860s–1960s', 2],
-	['books', 'books', 'classic and well-loved books from Open Library, by subject', 2],
+	['history', 'old photos', 'photographs from the Library of Congress, mostly 1860s–1960s: every dated one, drawn by number', 2],
+	['books', 'books', 'any book on Open Library with a cover, drawn by its work number (OL…W)', 2],
 	['planet', 'the planet right now', 'earthquakes from the last day, live from the US Geological Survey', 1],
 	['fedi', 'fediverse', 'off by default: posts people are boosting on mastodon.social right now, often tech and news chatter', 0],
 	['films', 'old films', 'public-domain films from the Prelinger Archives: ads, newsreels, how-to films, 1910s–1970s. tap to play', 2],
 	['met', 'the met', 'public-domain art and objects from the Metropolitan Museum of Art in New York: 5,000 years of it', 2],
-	['gutenberg', 'free books', 'whole books you can read free on Project Gutenberg, from its 79,000', 2],
+	['gutenberg', 'free books', 'whole books you can read free on Project Gutenberg, drawn by eBook number from its 79,000', 2],
 	['records', 'old records', '78rpm records from the 1900s–1950s, digitised by the Internet Archive. tap to play', 2],
 	['cyber', 'security', 'cybersecurity: vulnerabilities attackers are really using (CISA), and how attacks work (MITRE ATT&CK, CAPEC)', 2],
 	['today', 'today', "off by default: what the world is reading on Wikipedia right now, and today's news", 0],
-	['design', 'design', 'textiles, posters, ceramics, jewellery and dress from the V&A in London', 2],
+	['design', 'design', 'textiles, posters, ceramics, jewellery and dress from the V&A in London, drawn by object number', 2],
 	['curious', 'curiosities', 'old medical, botanical and scientific images from the Wellcome Collection', 2],
-	['europe', 'europe’s museums', 'open-licensed images from thousands of European museums, libraries and archives via Europeana', 2],
+	['europe', 'europe’s museums', 'open-licensed images from thousands of European museums, libraries and archives via Europeana. the one source that can’t be numbered: its API stops at result 1,000', 2],
 	['travel', 'travel', 'a random place in the world, from the Wikivoyage travel guide', 2],
 	['amour', 'amour', 'off by default: love poems and the nude in art, from Cleveland museum and PoetryDB', 0],
 	['hn', 'people talking', 'the best recent links on Hacker News, with their comment threads. off by default: mostly tech-industry talk', 0],
@@ -47,7 +36,6 @@ const sources = [
 <Base title="the feed · aishipped.lol" description="An endless scroll with no ads, no tracking and an algorithm you set yourself.">
 	<script type="application/json" id="preconnect" set:html={JSON.stringify(["https://en.wikipedia.org", "https://upload.wikimedia.org", "https://api.inaturalist.org", "https://inaturalist-open-data.s3.amazonaws.com", "https://openaccess-api.clevelandart.org", "https://openaccess-cdn.clevelandart.org", "https://api.artic.edu", "https://www.artic.edu", "https://commons.wikimedia.org", "https://poetrydb.org", "https://archive.org", "https://www.loc.gov", "https://tile.loc.gov", "https://openlibrary.org", "https://covers.openlibrary.org", "https://images-api.nasa.gov", "https://images-assets.nasa.gov", "https://mastodon.social", "https://earthquake.usgs.gov"])} />
 	<script type="application/json" id="snaps" set:html={snaps} />
-	<script type="application/json" id="start" set:html={startJSON} />
 	<div class="bar" id="bar">
 		<a href="/" class="home">aishipped.lol</a>
 		<span class="stat"><span id="clock">0 min</span> · <span id="count">0</span> cards</span>
@@ -206,6 +194,8 @@ const sources = [
 		draw?: (c: HTMLCanvasElement) => void;
 		embed?: string;
 		batch?: string; // which fetch it came from, for the why note
+		no?: string; // its number in its collection, shown on the card: "№ k of TOTAL · what k means there"
+		drawn?: string; // every number drawn for its batch, and which ones had something showable
 		more?: () => Promise<Card[]>;
 	};
 
@@ -260,13 +250,15 @@ const sources = [
 		if (s < 2n) s += 2n;
 		return (seqs[name] = { name, x: (s * s) % N, draws: 0 });
 	}
-	// one draw: square three times, keep 11 bits from each, use 32 of the 33 → a number from 0 up to (not including) 1
-	const step = (s: Seq) => {
+	// one draw: square three times, keep 11 bits from each, use 32 of the 33 → a whole number from 0 to 4,294,967,295
+	const step32 = (s: Seq) => {
 		let out = 0n;
 		for (let i = 0; i < 3; i++) { s.x = (s.x * s.x) % N; out = (out << OUT_BITS) | (s.x & OUT_MASK); }
 		s.draws++;
-		return Number(out & 0xffffffffn) / 4294967296;
+		return Number(out & 0xffffffffn);
 	};
+	// the same as a number from 0 up to (not including) 1
+	const step = (s: Seq) => step32(s) / 4294967296;
 	// whichever source is filling right now draws from its own sequence (refill() sets this; fills run one at a time)
 	let cur = seq('other');
 	const rnd = () => step(cur);
@@ -283,7 +275,13 @@ const sources = [
 	if (!privateMode) for (const h of JSON.parse(document.getElementById('preconnect')?.textContent || '[]')) {
 		const l = document.createElement('link'); l.rel = 'preconnect'; l.href = h; l.crossOrigin = ''; document.head.append(l);
 	}
-	const rand = (n: number) => Math.floor(rnd() * n);
+	// a whole number from 0 to n − 1, every one exactly equally likely. 4,294,967,296 isn't a multiple of n, so the
+	// top (4,294,967,296 mod n) draws would favour some numbers by one count: a draw landing there is thrown away
+	const rand = (n: number) => {
+		if (n <= 1) return 0;
+		const limit = 4294967296 - (4294967296 % n);
+		for (;;) { const x = step32(cur); if (x < limit) return x % n; }
+	};
 	const pick = <T,>(a: T[]) => a[rand(a.length)];
 	const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 	const getJSON = async (url: string, ms = 20000) => {
@@ -294,12 +292,14 @@ const sources = [
 	// slow sources go through our CDN cache first, then straight to the source if that fails
 	// fastest first: a build-time snapshot on the CDN, then the cached relay, then the source itself
 	const snaps: Promise<Record<string, number>> = Promise.resolve(JSON.parse(document.getElementById('snaps')?.textContent || '{}'));
-	const start: Record<string, any> = JSON.parse(document.getElementById('start')?.textContent || '{}');
+	// in seeded and private mode cards come from this site's weekly copy: which saved batch was drawn, per source
+	const copyPick: Record<string, string> = {};
 	const snapshot = async (s: string) => {
-		if (start[s] && !rawBox.checked) { const d = start[s]; delete start[s]; return d; }
 		const n = (await snaps)[s];
 		if (!n) throw new Error('no snapshot');
-		return getJSON(`/data/${s}-${rand(n)}.json`, 4000);
+		const b = rand(n);
+		copyPick[s] = `this site's weekly copy: saved batch № ${b + 1} of ${n}`;
+		return getJSON(`/data/${s}-${b}.json`, 4000);
 	};
 	const relay = (s: string, pages: number, direct: string) => fixedData ? snapshot(s) :
 		snapshot(s)
@@ -307,6 +307,58 @@ const sources = [
 			.catch(() => getJSON(direct));
 	const text = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
 	const qs = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
+
+	// ---- numbered draws ------------------------------------------------------------------
+	// Every source is a numbered list: item 1, item 2, … item TOTAL. Where the collection numbers its own things
+	// (Open Library work OL…W, Gutenberg eBook #, iNaturalist observation ID, Wikipedia page ID, V&A object O…),
+	// those are the numbers; otherwise it is the collection's own order, or a list this site builds every week
+	// (scripts/numbers.mjs). The source's own sequence draws k from 1 to TOTAL with rand() above, every number
+	// exactly equally likely, and the card is item k. If item k can't be shown (deleted, a redirect, no picture,
+	// not public domain, too long), k is thrown away and a new number drawn: every showable item stays equally likely.
+	type Numbered = {
+		of: () => Promise<number>; // TOTAL
+		get: (ks: number[]) => Promise<(Card | null)[]>; // item k for each k, or null when it can't be shown
+		what: (k: number) => string; // what number k is in this collection
+		per?: number; // numbers drawn per round
+	};
+	const fmt = (x: number) => x.toLocaleString('en');
+	// fetch a value once per visit (a total, a list), and again only if that failed
+	const once = <T,>(f: () => Promise<T>) => { let p: Promise<T> | undefined; return () => (p ??= f().catch((e) => { p = undefined; throw e; })); };
+	// one request per number, side by side; a failed one counts as "nothing showable"
+	const each = (ks: number[], f: (k: number) => Promise<Card | null | undefined>) => Promise.all(ks.map((k) => f(k).then((c) => c ?? null, () => null)));
+	async function numbered(L: Numbered, want = 6): Promise<Card[]> {
+		const n = await L.of();
+		const out: Card[] = [];
+		const log: string[] = [];
+		for (let round = 0; round < 8 && out.length < want; round++) {
+			const ks = Array.from({ length: L.per ?? want }, () => 1 + rand(n));
+			const got = await L.get(ks);
+			got.forEach((c, i) => {
+				const ok = !!c && out.length < want && !out.some((o) => o.id === c.id);
+				log.push(`${fmt(ks[i])} ${ok ? '✓' : '✗'}`);
+				if (ok) { c!.no = `№ ${fmt(ks[i])} of ${fmt(n)} · ${L.what(ks[i])}`; out.push(c!); }
+			});
+		}
+		if (!out.length) throw new Error('nothing showable');
+		const drawn = `numbers drawn for this batch, each from 1 to ${fmt(n)} (✓ shown, ✗ nothing showable there, so drawn again): ${log.slice(0, 80).join(', ')}${log.length > 80 ? `, and ${log.length - 80} more` : ''}`;
+		for (const c of out) c.drawn = drawn;
+		return out;
+	}
+	// a list we already hold in full (trending posts, the day's earthquakes, a museum's highlights): its order is the numbering
+	const fromList = <T,>(items: T[], card: (x: T) => Card | null, what: (k: number) => string, want = 6) =>
+		numbered({ of: async () => items.length, get: async (ks) => ks.map((k) => card(items[k - 1])), what, per: Math.max(1, Math.min(want, items.length)) }, want);
+	// a list split into numbered sections (year spans, identifier prefixes): number k is position j in section s
+	const sectionOf = <S extends { n: number },>(ss: S[], k: number) => { for (const s of ss) { if (k <= s.n) return { s, j: k }; k -= s.n; } throw new Error('past the end'); };
+	// a catalogue kept whole in this site's weekly copy, `per` items to a file: item k is file ⌊(k−1)/per⌋, place (k−1) mod per
+	function copyList(s: string, per: number, card: (x: any) => Card | null, what: string): Numbered {
+		const files = new Map<number, Promise<any[]>>();
+		const file = (i: number) => { if (!files.has(i)) files.set(i, getJSON(`/data/${s}-${i}.json`, 8000)); return files.get(i)!; };
+		return {
+			of: async () => { const n = (await snaps)[s]; if (!n) throw new Error('no copy'); return (n - 1) * per + (await file(n - 1)).length; },
+			get: (ks) => each(ks, async (k) => card((await file(Math.floor((k - 1) / per)))[(k - 1) % per])),
+			what: () => what,
+		};
+	}
 
 	// ---- never show -----------------------------------------------------------
 
@@ -368,10 +420,25 @@ const sources = [
 			} : undefined,
 		};
 	}
-	const cma = async () => shuffle((await relay('art', 2050, `${CMA}?${qs({ cc0: 1, has_image: 1, limit: 20, skip: rand(41000) })}`)).data.map(cmaCard).filter(Boolean));
-	const aic = async () => shuffle((await getJSON(`${AIC}?query[term][is_public_domain]=true&limit=20&page=${1 + rand(490)}&fields=${AIC_FIELDS}`)).data.map(artCard).filter(Boolean));
-	// two museums; if one refuses, the other covers
-	const art = () => (fixedData || rnd() < 0.5 ? cma() : aic()).catch(() => cma()).catch(() => aic());
+	// numbers 1 … C are Cleveland's public-domain pictures (C of them, in its API's own order); C+1 … C+A are the
+	// Art Institute of Chicago's whole catalogue in its listing order. A Chicago entry that isn't public domain or
+	// has no picture is drawn again, so every public-domain picture in either museum is equally likely.
+	// (parameters in this order on purpose: Cleveland's CDN holds stale copies of some other spellings of these
+	// URLs without the header that lets a browser read them)
+	let cmaN = 0;
+	const cmaTotal = once(async () => (cmaN = (await getJSON(`${CMA}?${qs({ skip: 0, limit: 1, cc0: 1, has_image: 1 })}`)).info.total as number));
+	const aicTotal = once(async () => (await getJSON('https://api.artic.edu/api/v1/artworks?limit=1&fields=id')).pagination.total as number);
+	const ART: Numbered = {
+		// if Chicago won't answer, the numbering is Cleveland's alone (the card says which museum a number belongs to)
+		of: async () => (await cmaTotal()) + (await aicTotal().catch(() => 0)),
+		get: (ks) => each(ks, async (k) => {
+			if (k <= cmaN) return cmaCard((await getJSON(`${CMA}?${qs({ skip: k - 1, limit: 1, cc0: 1, has_image: 1 })}`)).data[0]);
+			const a = (await getJSON(`https://api.artic.edu/api/v1/artworks?${qs({ page: k - cmaN, limit: 1, fields: `${AIC_FIELDS},is_public_domain` })}`)).data[0];
+			return a?.is_public_domain ? artCard(a) : null;
+		}),
+		what: (k) => (k <= cmaN ? `Cleveland Museum of Art public-domain artwork № ${fmt(k)} of ${fmt(cmaN)}, in its API's order` : `Art Institute of Chicago catalogue entry № ${fmt(k - cmaN)} (numbers after Cleveland's ${fmt(cmaN)} are Chicago's)`),
+	};
+	const art = async () => (fixedData ? shuffle((await relay('art', 2050, '')).data.map(cmaCard).filter(Boolean)) : numbered(ART));
 
 	const INAT = 'https://api.inaturalist.org/v1/observations';
 	function natureCard(o: any): Card | null {
@@ -395,9 +462,26 @@ const sources = [
 			},
 		};
 	}
+	// research-grade observations with photos, in order of votes: № 1 has the most. iNaturalist's API reaches the top 10,000.
+	const NATURE: Numbered = {
+		of: async () => 10000,
+		get: (ks) => each(ks, async (k) => natureCard((await getJSON(`${INAT}?${qs({ quality_grade: 'research', photos: 'true', order_by: 'votes', per_page: 1, page: k })}`)).results[0])),
+		what: (k) => `iNaturalist's research-grade photo observations by votes: the № ${fmt(k)} most voted (its API reaches the top 10,000)`,
+	};
+	// uncurated: every observation by its ID, 30 IDs per request
+	const inatTop = once(async () => (await getJSON(`${INAT}?${qs({ per_page: 1, order_by: 'id', order: 'desc', only_id: 'true' })}`)).results[0].id as number);
+	const NATURE_ALL: Numbered = {
+		of: inatTop, per: 30,
+		get: async (ks) => {
+			const d = await getJSON(`${INAT}?${qs({ id: ks.join(','), per_page: 30 })}`);
+			const by = new Map<number, any>(d.results.map((o: any) => [o.id, o]));
+			return ks.map((k) => { const o = by.get(k); return o?.quality_grade === 'research' ? natureCard(o) : null; });
+		},
+		what: (k) => `iNaturalist observation ID ${fmt(k)} (IDs run 1 to the newest; deleted, unconfirmed and photo-less ones are drawn again)`,
+	};
 	async function nature() {
-		const d = await relay('nature', 190, `${INAT}?${qs({ quality_grade: 'research', photos: 'true', order_by: 'votes', per_page: 50, page: 1 + rand(190) })}`);
-		return shuffle(d.results.map(natureCard).filter(Boolean));
+		if (!fixedData) return numbered(NATURE);
+		return shuffle((await relay('nature', 190, '')).results.map(natureCard).filter(Boolean));
 	}
 
 	// sister wikis share the same API; travel cards come from Wikivoyage
@@ -428,21 +512,50 @@ const sources = [
 			.sort((a: any, b: any) => (a.index ?? 0) - (b.index ?? 0))
 			.map((p: any) => wikiCard(p, src, host));
 	}
+	// page IDs run 1 to the newest article. One request asks which of 50 numbers are articles (not redirects,
+	// talk pages or deleted), a second fetches those
+	const wikiTop = (host: string) => once(async () => (await getJSON(`${host}/w/api.php?${qs({ action: 'query', format: 'json', origin: '*', list: 'recentchanges', rctype: 'new', rcnamespace: 0, rclimit: 1, rcprop: 'ids' })}`)).query.recentchanges[0].pageid as number);
+	const wikiPages = (src: string, host: string, keep: (c: Card) => boolean): Numbered => {
+		const site = host === VOYAGE ? 'wikivoyage' : 'wikipedia';
+		return {
+			of: wikiTop(host), per: 100,
+			get: async (ks) => {
+				const parts = [ks.slice(0, 50), ks.slice(50)].filter((x) => x.length);
+				const info = (await Promise.all(parts.map((part) => getJSON(`${host}/w/api.php?${qs({ action: 'query', format: 'json', origin: '*', pageids: part.join('|'), prop: 'info' })}`))))
+					.flatMap((d) => Object.values(d.query?.pages ?? {})) as any[];
+				const articles = [...new Set(info.filter((x) => x.ns === 0 && !('redirect' in x) && !('missing' in x)).map((x) => x.pageid))].slice(0, 20);
+				const cards = articles.length ? await wikiQuery({ pageids: articles.join('|') }, src, host) : [];
+				const by = new Map(cards.map((c) => [c.id, c]));
+				return ks.map((k) => { const c = by.get(`${site}:${k}`); return c && keep(c) ? c : null; });
+			},
+			what: (k) => `${site === 'wikipedia' ? 'English Wikipedia' : 'Wikivoyage'} page ID ${fmt(k)} (IDs run 1 to the newest article; redirects, talk pages, deleted and very short pages are drawn again)`,
+		};
+	};
+	const TRAVEL = wikiPages('travel', VOYAGE, (c) => !!c.img && (c.body?.length ?? 0) > 150);
+	const RANDOM = wikiPages('random', 'https://en.wikipedia.org', (c) => (c.body?.length ?? 0) > 250);
 	async function travel() {
-		const cards = await wikiQuery({ generator: 'random', grnnamespace: 0, grnlimit: 30 }, 'travel', VOYAGE, 'travel');
-		return cards.filter((c) => c.img && (c.body?.length ?? 0) > 150);
+		if (!fixedData) return numbered(TRAVEL);
+		const cards = await wikiQuery({}, 'travel', VOYAGE, 'travel');
+		return shuffle(cards.filter((c) => c.img && (c.body?.length ?? 0) > 150));
 	}
 	async function random() {
-		const cards = await wikiQuery({ generator: 'random', grnnamespace: 0, grnlimit: 20 }, 'random', undefined, 'random');
-		return cards.filter((c) => (c.body?.length ?? 0) > 250);
+		if (!fixedData) return numbered(RANDOM);
+		const cards = await wikiQuery({}, 'random', undefined, 'random');
+		return shuffle(cards.filter((c) => (c.body?.length ?? 0) > 250));
 	}
 
+	// days are numbered from № 1 = January 1, 2016 to yesterday; the drawn day's items are numbered in the order
+	// Wikipedia lists them (featured article, picture, on-this-day, did-you-know)
+	const DAY0 = Date.UTC(2016, 0, 1);
 	async function featured() {
-		const start = Date.UTC(2016, 0, 1);
-		const p = rand(Math.min(3900, Math.floor((Date.now() - start) / 864e5) - 1));
-		const direct = `https://en.wikipedia.org/api/rest_v1/feed/featured/${new Date(start + p * 864e5).toISOString().slice(0, 10).replace(/-/g, '/')}`;
-		const d = await relay('featured', 3900, direct);
-		const day = new Date(d.date ?? start + p * 864e5);
+		const n = Math.floor((Date.now() - DAY0) / 864e5) - 1;
+		const k = 1 + rand(n);
+		const ymd = new Date(DAY0 + (k - 1) * 864e5).toISOString().slice(0, 10);
+		const direct = `https://en.wikipedia.org/api/rest_v1/feed/featured/${ymd.replace(/-/g, '/')}`;
+		const d = fixedData ? await relay('featured', 3900, direct)
+			: await (k - 1 < 3900 ? getJSON(`/api/src?s=featured&p=${k - 1}`, 5000) : Promise.reject(new Error('past the cache'))).catch(() => getJSON(direct));
+		const day = new Date(d.date ?? ymd);
+		const dayNo = fixedData ? '' : `Wikipedia's featured content, day № ${fmt(k)} of ${fmt(n)} (№ 1 = January 1, 2016)`;
 		const out: Card[] = [];
 		const nice = day.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 		if (d.tfa) {
@@ -463,7 +576,8 @@ const sources = [
 				credit: [d.image.artist?.text, d.image.license?.type].filter(Boolean).join(' · '),
 			});
 		}
-		for (const e of shuffle(d.onthisday ?? []).slice(0, 3)) {
+		const otd: any[] = d.onthisday ?? [];
+		for (const e of otd.length > 3 ? Array.from({ length: 3 }, () => otd.splice(rand(otd.length), 1)[0]) : otd) {
 			const p = e.pages?.[0];
 			out.push({
 				id: `otd:${e.year}:${e.text.slice(0, 40)}`,
@@ -478,7 +592,7 @@ const sources = [
 				more: p ? () => wikiQuery({ titles: e.pages.slice(0, 3).map((x: any) => x.titles?.normalized ?? x.title).join('|') }, 'featured') : undefined,
 			});
 		}
-		for (const y of shuffle(d.dyk ?? []).slice(0, 3)) {
+		for (const y of (d.dyk ?? []).slice(0, 3)) {
 			const doc = new DOMParser().parseFromString(y.html, 'text/html');
 			const a = doc.querySelector('b a, a');
 			const title = a?.getAttribute('title');
@@ -492,6 +606,7 @@ const sources = [
 				more: title ? () => wikiQuery({ titles: title }, 'featured') : undefined,
 			});
 		}
+		if (dayNo) out.forEach((c, j) => { c.no = `${dayNo} · item ${j + 1} of ${out.length} that day`; c.drawn = `day number drawn: ${fmt(k)} of ${fmt(n)} = ${day.toISOString().slice(0, 10)}`; });
 		return shuffle(out);
 	}
 
@@ -530,13 +645,44 @@ const sources = [
 		};
 	}
 	const short = (p: any) => +p.linecount >= 4 && +p.linecount <= 40;
-	async function poems() {
-		const d = await snapshot('poems').catch((e) => { if (fixedData) throw e; return getJSON('https://poetrydb.org/random/20/title,author,lines,linecount'); });
-		return d.filter(short).map(poemCard);
-	}
+	// PoetryDB's full title list, A to Z, is the numbering; a title's first poem is the item
+	const poemTitles = once(async () => (await getJSON('https://poetrydb.org/title')).titles as string[]);
+	const POEMS: Numbered = {
+		of: async () => (await poemTitles()).length,
+		get: async (ks) => {
+			const t = await poemTitles();
+			return each(ks, async (k) => {
+				const d = await getJSON(`https://poetrydb.org/title/${encodeURIComponent(t[k - 1])}:abs/title,author,lines,linecount`);
+				return Array.isArray(d) && d[0] && short(d[0]) ? poemCard(d[0]) : null;
+			});
+		},
+		what: (k) => `PoetryDB title № ${fmt(k)} in its A-to-Z title list (poems over 40 lines are drawn again)`,
+	};
+	// seeded and private mode: every short poem is in this site's weekly copy, 30 to a file
+	const POEMS_COPY = copyList('poems', 30, (x) => (x ? poemCard(x) : null), "PoetryDB's short poems (4–40 lines), all of them, in this site's weekly copy");
+	const poems = () => numbered(fixedData ? POEMS_COPY : POEMS);
 
 	const COMMONS = 'https://commons.wikimedia.org/w/api.php';
+	// every Featured Picture, listed by page ID when this site is built (scripts/numbers.mjs)
+	const featuredIds = once(() => fetch('/numbers/commons-featured.txt').then((r) => r.text()).then((t) => { let v = 0; return t.split(',').map((g) => (v += parseInt(g, 36))); }));
+	const commonsByIds = async (ids: number[]) => {
+		const d = await getJSON(`${COMMONS}?${qs({ action: 'query', format: 'json', origin: '*', pageids: [...new Set(ids)].join('|'), prop: 'imageinfo', iiprop: 'url|extmetadata|mime', iiurlwidth: small ? 640 : 960 })}`);
+		return new Map(Object.values(d.query?.pages ?? {}).map((x: any) => [x.pageid as number, commonsCard(x)]));
+	};
+	const PHOTOS: Numbered = {
+		of: async () => (await featuredIds()).length, per: 10,
+		get: async (ks) => { const ids = await featuredIds(); const by = await commonsByIds(ks.map((k) => ids[k - 1])); return ks.map((k) => by.get(ids[k - 1]) ?? null); },
+		what: (k) => `Wikimedia Commons Featured Picture № ${fmt(k)}, all of them listed by page ID at this site's last build`,
+	};
+	// uncurated: any file on Commons, by page ID
+	const commonsTop = once(async () => (await getJSON(`${COMMONS}?${qs({ action: 'query', format: 'json', origin: '*', list: 'recentchanges', rctype: 'new', rcnamespace: 6, rclimit: 1, rcprop: 'ids' })}`)).query.recentchanges[0].pageid as number);
+	const PHOTOS_ALL: Numbered = {
+		of: commonsTop, per: 50,
+		get: async (ks) => { const by = await commonsByIds(ks); return ks.map((k) => by.get(k) ?? null); },
+		what: (k) => `Wikimedia Commons page ID ${fmt(k)} (IDs run 1 to the newest upload; pages that aren't pictures are drawn again)`,
+	};
 	async function photos() {
+		if (!fixedData) return numbered(PHOTOS);
 		const prefix = pick('ABCDEFGHIJKLMNOPRSTUVWZ'.split('')) + pick('aeioulnr'.split(''));
 		const d = await relay('photos', 184, `${COMMONS}?${qs({
 			action: 'query', format: 'json', origin: '*', generator: 'categorymembers',
@@ -546,7 +692,10 @@ const sources = [
 		return commonsCards(d);
 	}
 	function commonsCards(d: any): Card[] {
-		return shuffle(Object.values(d.query?.pages ?? {}).map((p: any): Card | null => {
+		return shuffle(Object.values(d.query?.pages ?? {}).map(commonsCard).filter(Boolean) as Card[]);
+	}
+	function commonsCard(p: any): Card | null {
+		{
 			const i = p.imageinfo?.[0];
 			if (!i?.thumburl || (i.mime && !/^image\/(jpeg|png|webp|gif)/.test(i.mime))) return null;
 			const m = i.extmetadata ?? {};
@@ -563,7 +712,7 @@ const sources = [
 				linkText: 'wikimedia commons',
 				credit: [m.Artist && text(m.Artist.value), m.LicenseShortName?.value].filter(Boolean).join(' · '),
 			};
-		}).filter(Boolean) as Card[]);
+		}
 	}
 
 	async function history(given?: any): Promise<Card[]> {
@@ -593,35 +742,74 @@ const sources = [
 		}).filter(Boolean));
 	}
 
+	// Library of Congress photos with a date, split into year spans the API can page through (≤ 100,000 each),
+	// counted at this site's last build. Its undated photos can't be reached by any query, so they aren't numbered.
+	type LocYears = { total: number; dated: number; sections: { from: number; to: number; n: number }[] };
+	let locY: LocYears | undefined;
+	const locYears = once(async () => (locY = await getJSON('/numbers/loc-years.json') as LocYears));
+	const HISTORY: Numbered = {
+		of: async () => (await locYears()).dated, per: 4,
+		get: (ks) => each(ks, async (k) => {
+			const { s, j } = sectionOf(locY!.sections, k);
+			const d = await getJSON(`https://www.loc.gov/photos/?${qs({ fo: 'json', c: 1, sp: j, fa: 'online-format:image', dates: `${s.from}/${s.to}` })}`);
+			return (await history(d))[0];
+		}),
+		what: (k) => { const { s, j } = sectionOf(locY!.sections, k); return `Library of Congress dated photo № ${fmt(k)} of ${fmt(locY!.dated)} (№ ${fmt(j)} of ${fmt(s.n)} dated ${s.from}–${s.to}; its ${fmt(locY!.total - locY!.dated)} undated photos can't be reached by number)`; },
+	};
+	const historySource = () => (fixedData ? history() : numbered(HISTORY));
+
 	const SUBJECTS = ['love', 'science_fiction', 'fantasy', 'mystery', 'history', 'poetry', 'philosophy', 'adventure', 'animals', 'cooking', 'mathematics', 'music', 'art', 'travel', 'humor', 'biography', 'psychology', 'ocean', 'architecture', 'gardening', 'physics', 'short_stories'];
 	function bookCard(w: any, subject: string): Card | null {
 		if (!w.cover_id) return null;
+		const author = w.authors?.[0]?.name as string | undefined;
 		return {
 			id: `book:${w.key}`,
 			src: 'books',
 			title: w.title,
 			sub: [w.authors?.map((a: any) => a.name).join(', '), w.first_publish_year].filter(Boolean).join(' · '),
-			body: `shelved under ${subject.replace(/_/g, ' ')}${w.has_fulltext ? ' · free to borrow or read online' : ''}`,
+			body: [subject && `shelved under ${subject.replace(/_/g, ' ')}`, w.has_fulltext && 'free to borrow or read online'].filter(Boolean).join(' · ') || undefined,
 			img: `https://covers.openlibrary.org/b/id/${w.cover_id}-${small ? 'M' : 'L'}.jpg`,
 			imgAlt: `cover of ${w.title}`,
 			link: `https://openlibrary.org${w.key}`,
 			linkText: 'openlibrary.org',
-			more: async () => {
+			more: subject ? async () => {
 				const d = await getJSON(`https://openlibrary.org/subjects/${subject}.json?limit=40&offset=${rand(200)}`);
 				return shuffle(d.works.map((x: any) => bookCard(x, subject)).filter(Boolean)).slice(0, 3);
-			},
+			} : author ? async () => {
+				const d = await getJSON(`https://openlibrary.org/search.json?${qs({ author, fields: SEARCH_FIELDS, limit: 20 })}`, 30000);
+				return shuffle(d.docs.filter((x: any) => x.key !== w.key).map(searchBook).filter(Boolean)).slice(0, 3);
+			} : undefined,
 		};
 	}
+	// every work has a number, OL1W up to the newest (read from Open Library's list of recent additions).
+	// One search asks for 40 drawn numbers at once; numbers that were deleted or merged, and books without a cover, are drawn again.
+	const SEARCH_FIELDS = 'key,title,author_name,first_publish_year,cover_i,has_fulltext';
+	const searchBook = (w: any) => bookCard({ key: w.key, title: w.title, cover_id: w.cover_i, authors: w.author_name?.map((name: string) => ({ name })), first_publish_year: w.first_publish_year, has_fulltext: w.has_fulltext }, '');
+	const olTop = once(async () => {
+		const d = await getJSON('https://openlibrary.org/recentchanges/add-book.json?limit=50', 30000);
+		const ns = (d as any[]).flatMap((c) => c.changes ?? []).map((x: any) => /^\/works\/OL(\d+)W$/.exec(x.key)?.[1]).filter(Boolean).map(Number);
+		if (!ns.length) throw new Error('no recent work');
+		return Math.max(...ns);
+	});
+	const BOOKS: Numbered = {
+		of: olTop, per: 40,
+		get: async (ks) => {
+			const q = `key:(${ks.map((k) => `"/works/OL${k}W"`).join(' OR ')})`;
+			const d = await getJSON(`https://openlibrary.org/search.json?${qs({ q, fields: SEARCH_FIELDS, limit: 40 })}`, 30000);
+			const by = new Map<string, any>(d.docs.map((w: any) => [w.key, w]));
+			return ks.map((k) => { const w = by.get(`/works/OL${k}W`); return w ? searchBook(w) : null; });
+		},
+		what: (k) => `Open Library work OL${k}W (work numbers run OL1W to the newest; numbers deleted or merged, and books without a cover, are drawn again)`,
+	};
 	async function books() {
-		let subject = pick(SUBJECTS);
-		const d = await relay('books', SUBJECTS.length * 15, `https://openlibrary.org/subjects/${subject}.json?limit=20&offset=${rand(300)}`);
-		subject = d.subject ?? subject;
-		return shuffle(d.works.map((w: any) => bookCard(w, subject)).filter(Boolean)).slice(0, 6);
+		if (!fixedData) return numbered(BOOKS);
+		const d = await relay('books', SUBJECTS.length * 15, '');
+		return shuffle(d.works.map((w: any) => bookCard(w, d.subject ?? '')).filter(Boolean)).slice(0, 6);
 	}
 
 	async function planet() {
 		const d = await getJSON('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson');
-		return shuffle(d.features).slice(0, 4).map((f: any): Card => {
+		return fromList(d.features, (f: any): Card => {
 			const p = f.properties;
 			const ago = Math.round((Date.now() - p.time) / 3600000);
 			const [lon, lat, depth] = f.geometry.coordinates;
@@ -635,12 +823,13 @@ const sources = [
 				linkText: 'usgs.gov',
 				extra: [`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=6/${lat}/${lon}`, 'map'],
 			};
-		});
+		}, (k) => `earthquake № ${k} of the last 24 hours' magnitude 4.5+ list from USGS, newest first`, 4);
 	}
 
 	async function fedi() {
-		const d = await getJSON(`https://mastodon.social/api/v1/trends/statuses?limit=20&offset=${rand(20)}`);
-		return d.filter((s: any) => !s.sensitive && !s.spoiler_text).map((s: any): Card => {
+		const d = await getJSON('https://mastodon.social/api/v1/trends/statuses?limit=40');
+		return fromList(d, (s: any): Card | null => {
+			if (s.sensitive || s.spoiler_text) return null;
 			const m = s.media_attachments?.find((x: any) => x.type === 'image');
 			return {
 				id: `fedi:${s.id}`,
@@ -653,15 +842,29 @@ const sources = [
 				link: s.url,
 				linkText: 'mastodon',
 			};
-		});
+		}, (k) => `post № ${k} of the ${d.length} trending on mastodon.social right now, in its order (sensitive ones are drawn again)`);
 	}
 
-	async function films() {
-		const d = await getJSON(`https://archive.org/advancedsearch.php?${qs({
-			q: 'collection:prelinger AND mediatype:movies', 'fl[]': 'identifier', rows: 20, page: 1 + rand(80), output: 'json', 'sort[]': 'downloads desc',
-		})}&fl[]=title&fl[]=year&fl[]=description&fl[]=subject`);
-		return shuffle(d.response.docs.map(filmCard).filter(Boolean));
+	// the archive's search reaches 10,000 results deep, from either end: item j of n is the j-th by identifier
+	// A→Z, or for j past 10,000 the (n − j + 1)-th Z→A. Every section used here is at most 20,000.
+	const IA_SEARCH = 'https://archive.org/advancedsearch.php';
+	const iaCount = (q: string) => getJSON(`${IA_SEARCH}?${qs({ q, 'fl[]': 'identifier', rows: 0, output: 'json' })}`, 30000).then((d) => d.response.numFound as number);
+	async function iaAt(q: string, n: number, j: number, fl: string) {
+		const asc = j <= 10000;
+		const at = asc ? j : n - j + 1;
+		if (at > 10000) throw new Error('out of reach');
+		const d = await getJSON(`${IA_SEARCH}?${qs({ q, 'fl[]': 'identifier', rows: 1, page: at, 'sort[]': `identifier ${asc ? 'asc' : 'desc'}`, output: 'json' })}${fl}`, 30000);
+		return d.response.docs[0];
 	}
+	const FILM_Q = 'collection:prelinger AND mediatype:movies';
+	const FILM_FL = '&fl[]=title&fl[]=year&fl[]=description&fl[]=subject';
+	const filmTotal = once(() => iaCount(FILM_Q));
+	const FILMS: Numbered = {
+		of: filmTotal, per: 4,
+		get: async (ks) => { const n = await filmTotal(); return each(ks, async (k) => filmCard(await iaAt(FILM_Q, n, k, FILM_FL))); },
+		what: (k) => `Prelinger Archives film № ${fmt(k)}, A to Z by archive.org identifier`,
+	};
+	const films = () => numbered(FILMS);
 	function filmCard(f: any): Card | null {
 		if (!f.title || /^\d+$/.test(f.title)) return null;
 		const subject = [f.subject].flat().filter(Boolean)[0] as string | undefined;
@@ -707,7 +910,8 @@ const sources = [
 				linkText: 'wikipedia',
 			};
 		});
-		return shuffle([...read, ...news]);
+		const all = [...read, ...news];
+		return fromList(all, (c) => c, (k) => `item № ${k} of ${all.length}: Wikipedia's most-read articles yesterday (by rank), then today's news`);
 	}
 
 	const NASA_Q = ['aurora', 'saturn', 'mars surface', 'space shuttle launch', 'earth from orbit', 'astronaut spacewalk', 'moon', 'comet', 'hurricane from space', 'iss', 'rover', 'wind tunnel'];
@@ -741,11 +945,18 @@ const sources = [
 	const AMOUR_Q = ['nude', 'lovers', 'kiss', 'bather', 'odalisque', 'embrace', 'reclining'];
 	async function amour() {
 		if (rnd() < 0.4) {
-			const d = await getJSON(`https://poetrydb.org/title/${pick(['love', 'kiss', 'desire', 'beloved', 'night', 'heart'])}/title,author,lines,linecount`);
-			return shuffle(Array.isArray(d) ? d.filter(short) : []).slice(0, 5).map((x: any) => ({ ...poemCard(x), src: 'amour' }));
+			const word = pick(['love', 'kiss', 'desire', 'beloved', 'night', 'heart']);
+			const d = await getJSON(`https://poetrydb.org/title/${word}/title,author,lines,linecount`);
+			const list: any[] = Array.isArray(d) ? d : [];
+			return fromList(list, (x) => (short(x) ? { ...poemCard(x), src: 'amour' } : null), (k) => `poem № ${k} of the ${list.length} on PoetryDB with "${word}" in the title (over 40 lines → drawn again)`, 5);
 		}
-		const d = await getJSON(`${CMA}?${qs({ q: pick(AMOUR_Q), cc0: 1, has_image: 1, limit: 20, skip: rand(60) })}`);
-		return shuffle(d.data.map(cmaCard).filter(Boolean).map((c: Card) => ({ ...c, src: 'amour' })));
+		const q = pick(AMOUR_Q);
+		const n = (await getJSON(`${CMA}?${qs({ q, skip: 0, limit: 1, cc0: 1, has_image: 1 })}`)).info.total as number;
+		return numbered({
+			of: async () => n,
+			get: (ks) => each(ks, async (k) => { const c = cmaCard((await getJSON(`${CMA}?${qs({ q, skip: k - 1, limit: 1, cc0: 1, has_image: 1 })}`)).data[0]); return c && { ...c, src: 'amour' }; }),
+			what: (k) => `Cleveland Museum of Art, public-domain results for "${q}": № ${fmt(k)} of ${fmt(n)}`,
+		});
 	}
 
 	const VAM_Q = ['pattern', 'poster', 'textile', 'ceramic', 'jewellery', 'dress', 'wallpaper', 'kimono', 'tapestry', 'glass', 'illustration', 'photograph', 'shoe', 'silk', 'map', 'clock', 'dragon', 'bird', 'flower', 'theatre', 'toy'];
@@ -768,7 +979,26 @@ const sources = [
 			},
 		};
 	}
+	// V&A object numbers run O1 up to the highest in use (found at this site's last build); numbers not in use,
+	// and objects without a picture, are drawn again
+	const vamMax = once(async () => (await getJSON('/numbers/vam-max.json')).max as number);
+	function vamOne(d: any): Card | null {
+		const r = d?.record, base = d?.meta?.images?._iiif_image;
+		if (!r || !base) return null;
+		const maker = r.artistMakerPerson?.[0] ?? r.artistMakerOrganisations?.[0];
+		return vamCard({
+			systemNumber: r.systemNumber, objectType: r.objectType, _primaryTitle: r.titles?.[0]?.title,
+			_primaryMaker: maker?.name?.text ? { name: maker.name.text } : undefined, _primaryPlace: r.placesOfOrigin?.[0]?.place?.text,
+			_primaryDate: r.productionDates?.[0]?.date?.text, _images: { _iiif_image_base_url: base.endsWith('/') ? base : base + '/' },
+		}, r.objectType ?? '');
+	}
+	const DESIGN: Numbered = {
+		of: vamMax, per: 8,
+		get: (ks) => each(ks, async (k) => vamOne(await getJSON(`https://api.vam.ac.uk/v2/museumobject/O${k}`))),
+		what: (k) => `V&A object O${k} (object numbers run O1 to the highest in use; numbers not in use, and objects without a picture, are drawn again)`,
+	};
 	async function design() {
+		if (!fixedData) return numbered(DESIGN);
 		let q = pick(VAM_Q);
 		const d = await relay('design', VAM_Q.length * 2, `https://api.vam.ac.uk/v2/objects/search?${qs({ q, images_exist: 1, page_size: 20, page: 1 + rand(20) })}`);
 		q = d.q ?? q;
@@ -796,7 +1026,26 @@ const sources = [
 			},
 		};
 	}
+	// every Wellcome image with an open licence and a title, from its full catalogue download at this site's last
+	// build, sorted by image ID, 10,000 IDs to a file (scripts/numbers.mjs)
+	type WellMeta = { total: number; per: number; files: number; catalogue: number };
+	const wellMeta = once(() => getJSON('/numbers/wellcome.json') as Promise<WellMeta>);
+	const wellFiles = new Map<number, Promise<string[]>>();
+	const wellFile = (i: number) => { if (!wellFiles.has(i)) wellFiles.set(i, fetch(`/numbers/wellcome-${i}.txt`).then((r) => r.text()).then((t) => t.split(','))); return wellFiles.get(i)!; };
+	const CURIOUS: Numbered = {
+		of: async () => (await wellMeta()).total, per: 6,
+		get: async (ks) => {
+			const m = await wellMeta();
+			return each(ks, async (k) => {
+				const id = (await wellFile(Math.floor((k - 1) / m.per)))[(k - 1) % m.per];
+				const r = await getJSON(`https://api.wellcomecollection.org/catalogue/v2/images/${id}`);
+				return wellcomeCard(r, (r.source?.title ?? '').split(/\W+/).find((w: string) => w.length > 4) ?? '');
+			});
+		},
+		what: (k) => `Wellcome Collection open-licence image № ${fmt(k)}, all of them sorted by image ID from its catalogue download at this site's last build`,
+	};
 	async function curious() {
+		if (!fixedData) return numbered(CURIOUS);
 		let q = pick(WELLCOME_Q);
 		// page 1 always exists; deeper pages only for big topics
 		const d = await relay('curious', WELLCOME_Q.length, `https://api.wellcomecollection.org/catalogue/v2/images?${qs({ query: q, pageSize: 20, page: 1 + rand(3), 'locations.license': 'pdm,cc-0,cc-by' })}`);
@@ -828,7 +1077,22 @@ const sources = [
 			},
 		};
 	}
+	// Europeana can't be numbered from outside: its API stops at result 1,000 of about 21 million, and there is no
+	// running number through its records. So the "europe" sequence draws a number s per card, and Europeana's own
+	// seeded shuffle (sort=random_s) puts one record first. The number is ours; the shuffle that maps it to a record is Europeana's.
+	const EU_BASE = { query: '*', wskey: 'api2demo', rows: 1, media: 'true', reusability: 'open', qf: 'TYPE:IMAGE' };
 	async function europe() {
+		if (!fixedData) {
+			const seeds = Array.from({ length: 6 }, () => 1 + rand(2_000_000_000));
+			const got = await Promise.all(seeds.map((sd) => getJSON(`https://api.europeana.eu/record/v2/search.json?${qs({ ...EU_BASE, sort: `random_${sd}` })}`).catch(() => null)));
+			const out = got.flatMap((d, i) => {
+				const c = d?.items?.[0] ? europeCard(d.items[0]) : null;
+				if (c) c.no = `not numbered: Europeana's API stops at result 1,000 of ${fmt(d.totalResults)}, so our number ${fmt(seeds[i])} seeded Europeana's own shuffle and this came first`;
+				return c ? [c] : [];
+			});
+			if (!out.length) throw new Error('nothing from europeana');
+			return out;
+		}
 		const d = await relay('europe', EU_Q.length * 4, `https://api.europeana.eu/record/v2/search.json?${qs({ query: pick(EU_Q), wskey: 'api2demo', rows: 24, start: 1 + rand(400), media: 'true', reusability: 'open', qf: 'TYPE:IMAGE' })}`);
 		return shuffle((d.items ?? []).map(europeCard).filter(Boolean));
 	}
@@ -836,11 +1100,15 @@ const sources = [
 	let hnIds: number[] = [];
 	async function hn() {
 		// one cached request for 25 stories; straight to HN (one request per story) only if that fails
-		const items: any[] = await getJSON(`/api/src?s=hn&p=${rand(8)}`, 5000).catch(async () => {
-			if (!hnIds.length) hnIds = shuffle(await getJSON('https://hacker-news.firebaseio.com/v0/beststories.json'));
-			return Promise.all(hnIds.splice(0, 6).map((id) => getJSON(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)));
+		if (!hnIds.length) hnIds = await getJSON('https://hacker-news.firebaseio.com/v0/beststories.json');
+		return numbered({
+			of: async () => hnIds.length,
+			get: (ks) => each(ks, async (k) => { const i = await getJSON(`https://hacker-news.firebaseio.com/v0/item/${hnIds[k - 1]}.json`); return i && !i.dead && !i.deleted ? hnCard(i) : null; }),
+			what: (k) => `Hacker News "best stories" list, № ${k} of ${hnIds.length} in its order`,
 		});
-		return items.filter((i) => i && !i.dead && !i.deleted).map((i): Card => {
+	}
+	function hnCard(i: any): Card {
+		{
 			const thread = `https://news.ycombinator.com/item?id=${i.id}`;
 			let host = '';
 			try { host = i.url ? new URL(i.url).hostname.replace(/^www\./, '') : ''; } catch {}
@@ -854,7 +1122,7 @@ const sources = [
 				linkText: host || 'news.ycombinator.com',
 				extra: i.url ? [thread, 'comments'] : undefined,
 			};
-		});
+		}
 	}
 
 
@@ -885,11 +1153,26 @@ const sources = [
 		const got = await Promise.all(ids.map((id) => getJSON(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`, 12000).catch(() => null)));
 		return got.map(metCard).filter(Boolean).slice(0, max) as Card[];
 	}
-	// the Met's own highlights: a few thousand objects its curators flag
-	async function met() {
-		const d = await getJSON(`https://collectionapi.metmuseum.org/public/collection/v1.1/search?${qs({ hasImages: true, isHighlight: true, q: '*', limit: 16, offset: rand(2500) })}`);
-		return metObjects(d.objectIDs ?? []);
-	}
+	// the Met's own highlights (objects its curators flag), numbered in the order its API lists them;
+	// uncurated: its whole object list. Not public domain or no picture → drawn again.
+	const metNumbered = (list: () => Promise<number[]>, what: (k: number, id: number) => string): Numbered => {
+		let ids: number[] = [];
+		return { of: async () => (ids = await list()).length, per: 8, get: (ks) => each(ks, async (k) => (await metObjects([ids[k - 1]]))[0]), what: (k) => what(k, ids[k - 1]) };
+	};
+	// its search gives at most 500 IDs per request: page through until the list is as long as its total
+	const metHighlights = once(async () => {
+		const ids: number[] = [];
+		for (let total = Infinity; ids.length < total;) {
+			const d = await getJSON(`https://collectionapi.metmuseum.org/public/collection/v1.1/search?${qs({ hasImages: true, isHighlight: true, q: '*', limit: 500, offset: ids.length })}`);
+			total = d.total;
+			if (!d.objectIDs?.length) break;
+			ids.push(...d.objectIDs);
+		}
+		return ids;
+	});
+	const MET = metNumbered(metHighlights, (k) => `The Met's curator-flagged highlights: № ${fmt(k)} in the list its API returns`);
+	const met = () => numbered(MET);
+	const MET_ALL = metNumbered(() => allMetIds(), (k, id) => `The Met object ID ${id}: № ${fmt(k)} in its full object list at this site's last build (not public domain or no picture → drawn again)`);
 	let metIds: Promise<number[]> | undefined;
 	const allMetIds = () => (metIds ??= fetch('/data/met-ids.txt').then((r) => r.text()).then((t) => {
 		let v = 0;
@@ -917,8 +1200,18 @@ const sources = [
 			} : undefined,
 		};
 	}
-	// default order is most-downloaded, so the first pages are the well-loved ones
-	const gutenberg = async () => shuffle(((await relay('gutenberg', 40, `https://gutendex.com/books/?page=${1 + rand(40)}`)).results ?? []).map(gutenbergCard).filter(Boolean));
+	// Project Gutenberg's own eBook numbers, #1 to the newest; numbers never used or withdrawn are drawn again
+	const gutTop = once(async () => (await getJSON('https://gutendex.com/books/?sort=descending', 45000)).results[0].id as number);
+	const GUTENBERG: Numbered = {
+		of: gutTop, per: 16,
+		get: async (ks) => {
+			const d = await getJSON(`https://gutendex.com/books/?ids=${[...new Set(ks)].join(',')}`, 45000);
+			const by = new Map<number, any>((d.results ?? []).map((b: any) => [b.id, b]));
+			return ks.map((k) => gutenbergCard(by.get(k)));
+		},
+		what: (k) => `Project Gutenberg eBook #${k} (eBook numbers run 1 to the newest; unused ones are drawn again)`,
+	};
+	const gutenberg = async () => (fixedData ? shuffle(((await relay('gutenberg', 40, '')).results ?? []).map(gutenbergCard).filter(Boolean)) : numbered(GUTENBERG));
 
 	// ---- 78rpm records -------------------------------------------------------------------
 	const REC_FL = '&fl[]=title&fl[]=creator&fl[]=year&fl[]=date&fl[]=subject';
@@ -942,10 +1235,22 @@ const sources = [
 			} : undefined,
 		};
 	}
-	const records = async () => shuffle((await getJSON(`https://archive.org/advancedsearch.php?${qs({ q: 'collection:georgeblood', 'fl[]': 'identifier', rows: 25, page: 1 + rand(60), 'sort[]': 'downloads desc', output: 'json' })}${REC_FL}`)).response.docs.map(recordCard).filter(Boolean));
+	// every record in the Great 78 Project, split by how its identifier starts into sections of at most 20,000
+	// (counted at this site's last build, scripts/numbers.mjs), A to Z by identifier within each
+	type RecSections = { total: number; counted: number; sections: { q: string; label: string; n: number }[] };
+	let recS: RecSections | undefined;
+	const recSections = once(async () => (recS = await getJSON('/numbers/records-sections.json') as RecSections));
+	const RECORDS: Numbered = {
+		of: async () => (await recSections()).counted, per: 4,
+		get: (ks) => each(ks, async (k) => { const { s, j } = sectionOf(recS!.sections, k); return recordCard(await iaAt(`collection:georgeblood AND ${s.q}`, s.n, j, REC_FL)); }),
+		what: (k) => { const { s, j } = sectionOf(recS!.sections, k); return `Great 78 Project record № ${fmt(k)}, A to Z by archive.org identifier (№ ${fmt(j)} of ${fmt(s.n)} starting "${s.label}")`; },
+	};
+	const records = () => numbered(RECORDS);
 
 	// ---- security: downloaded and screened at build time (scripts/snapshot.mjs) ----
-	const cyber = async () => shuffle((await snapshot('cyber')).map((c: Card) => ({ ...c, src: 'cyber' })));
+	// the three catalogues are in this site's weekly copy in full, 25 to a file, so the copy is the numbering
+	const CYBER = copyList('cyber', 25, (c) => (c ? { ...c, src: 'cyber' } : null), "this site's weekly copy of three security catalogues (CISA Known Exploited Vulnerabilities, MITRE ATT&CK, MITRE CAPEC), in saved order");
+	const cyber = () => numbered(CYBER);
 
 	// ---- uncurated mode ----------------------------------------------------------
 	// Every curated list above (featured, most-voted, trending, museum highlights, my topic lists) is
@@ -955,44 +1260,13 @@ const sources = [
 	const rawBox = document.getElementById('raw') as HTMLInputElement;
 	rawBox.checked = load<boolean>(R_KEY, false);
 	const isRaw = () => rawBox.checked && !fixedData;
+	// art, books, films, records, gutenberg, poems, random, design, curious and europe are already drawn from their
+	// whole collections, so uncurated mode uses the same fill for them
 	const RAW: Record<string, (() => Promise<Card[]>) | null> = {
 		featured: null, today: null, hn: null, fedi: null, space: null, amour: null,
-		art: async () => shuffle((await getJSON(`${CMA}?${qs({ has_image: 1, limit: 20, skip: rand(60000) })}`)).data.map(cmaCard).filter(Boolean)),
-		nature: async () => shuffle((await getJSON(`${INAT}?${qs({ photos: 'true', quality_grade: 'research', id_above: rand(300_000_000), order_by: 'id', order: 'asc', per_page: 30 })}`)).results.map(natureCard).filter(Boolean)),
-		photos: async () => commonsCards(await getJSON(`${COMMONS}?${qs({
-			action: 'query', format: 'json', origin: '*', generator: 'random', grnnamespace: 6, grnlimit: 20,
-			prop: 'imageinfo', iiprop: 'url|extmetadata|mime', iiurlwidth: small ? 640 : 960,
-		})}`)),
-		books: async () => {
-			const d = await getJSON(`https://openlibrary.org/search.json?${qs({ q: '*:*', sort: 'random', limit: 60, fields: 'key,title,author_name,first_publish_year,cover_i' })}`);
-			return d.docs.map((w: any) => bookCard({ key: w.key, title: w.title, cover_id: w.cover_i, authors: w.author_name?.map((name: string) => ({ name })), first_publish_year: w.first_publish_year }, 'everything'))
-				.filter(Boolean).map((c: Card) => ({ ...c, body: undefined, more: undefined }));
-		},
-		nasa: async () => {
-			const y = 1958 + rand(new Date().getFullYear() - 1958);
-			const d = await getJSON(`https://images-api.nasa.gov/search?${qs({ media_type: 'image', year_start: y, year_end: y, page: 1 + rand(3) })}`);
-			return shuffle(d.collection.items.map(nasaCard).filter(Boolean)).slice(0, 8);
-		},
-		design: async () => shuffle((await getJSON(`https://api.vam.ac.uk/v2/objects/search?${qs({ images_exist: 1, page_size: 20, page: 1 + rand(400) })}`)).records.map((r: any) => vamCard(r, '')).filter(Boolean)),
-		curious: async () => shuffle((await getJSON(`https://api.wellcomecollection.org/catalogue/v2/images?${qs({ pageSize: 20, page: 1 + rand(500), 'locations.license': 'pdm,cc-0,cc-by' })}`)).results.map((r: any) => wellcomeCard(r, '')).filter(Boolean)),
-		europe: async () => shuffle(((await getJSON(`https://api.europeana.eu/record/v2/search.json?${qs({ query: '*', wskey: 'api2demo', rows: 24, start: 1 + rand(975), media: 'true', reusability: 'open', qf: 'TYPE:IMAGE' })}`)).items ?? []).map(europeCard).filter(Boolean)),
-		met: async () => {
-			const all = await allMetIds();
-			return metObjects(Array.from({ length: 14 }, () => all[rand(all.length)]));
-		},
-		gutenberg: async () => shuffle(((await getJSON(`https://gutendex.com/books/?page=${1 + rand(2400)}`, 45000)).results ?? []).map(gutenbergCard).filter(Boolean)),
-		// archive search stops paging at 10,000 results, so pick a random year first
-		records: async () => {
-			const y = 1898 + rand(62);
-			const d = await getJSON(`https://archive.org/advancedsearch.php?${qs({ q: `collection:georgeblood AND year:${y}`, 'fl[]': 'identifier', rows: 25, page: 1 + rand(40), output: 'json' })}${REC_FL}`);
-			return shuffle(d.response.docs.map(recordCard).filter(Boolean));
-		},
-		films: async () => {
-			const d = await getJSON(`https://archive.org/advancedsearch.php?${qs({ q: 'collection:prelinger AND mediatype:movies', 'fl[]': 'identifier', rows: 20, page: 1 + rand(500), output: 'json' })}&fl[]=title&fl[]=year&fl[]=description&fl[]=subject`);
-			return shuffle(d.response.docs.map(filmCard).filter(Boolean));
-		},
-		poems: async () => (await getJSON('https://poetrydb.org/random/20/title,author,lines,linecount')).filter(short).map(poemCard),
-		random: async () => (await wikiQuery({ generator: 'random', grnnamespace: 0, grnlimit: 20 }, 'random')).filter((c) => (c.body?.length ?? 0) > 250),
+		nature: () => numbered(NATURE_ALL),
+		photos: () => numbered(PHOTOS_ALL),
+		met: () => numbered(MET_ALL),
 	};
 	// with "my pack" on, nothing but the pack: no other source is even asked
 	const packOn = () => packBox.checked && !fixedData;
@@ -1003,7 +1277,7 @@ const sources = [
 		document.getElementById('tune')!.classList.toggle('raw', rawBox.checked);
 	});
 
-	const fills: Record<string, () => Promise<Card[]>> = { art, nature, featured, random, space, poems, hn, amour, design, curious, europe, travel, films, today, nasa, photos, met, gutenberg, records, cyber, history, books, planet, fedi };
+	const fills: Record<string, () => Promise<Card[]>> = { art, nature, featured, random, space, poems, hn, amour, design, curious, europe, travel, films, today, nasa, photos, met, gutenberg, records, cyber, history: historySource, books, planet, fedi };
 	for (const input of document.querySelectorAll<HTMLInputElement>('#tune input[data-src]')) {
 		const id = input.dataset.src!;
 		SOURCES[id] = { name: input.closest('label')!.querySelector('.name')!.firstChild!.textContent!.trim(), fill: fills[id], queue: [], fails: 0 };
@@ -1062,7 +1336,11 @@ const sources = [
 		}) as Promise<Card[]>)
 			.then((cards) => {
 				const b = s.batches = (s.batches ?? 0) + 1;
-				cards.forEach((c, k) => { c.batch ??= `card ${k + 1} of ${cards.length} in batch ${b} from ${s.name} · ${used}`; });
+				cards.forEach((c, k) => {
+					c.batch ??= `card ${k + 1} of ${cards.length} in batch ${b} from ${s.name} · ${used}`;
+					// seeded and private mode: the saved batch drawn from this site's weekly copy is the numbering
+					if (fixedData && copyPick[id]) c.no ??= `${copyPick[id]}, card ${k + 1} of ${cards.length} in it (put in order by the "${id}" sequence)`;
+				});
 				s.queue.push(...cards.filter((c) => unseen(c.id) && !blocked(c))); s.fails = 0;
 			})
 			.catch(() => { s.fails++; })
@@ -1416,6 +1694,7 @@ const sources = [
 		art.tabIndex = -1;
 		const w = el('details', 'why');
 		w.append(el('summary', '', 'why am I seeing this?'), el('p', '', why));
+		if (card.drawn) w.append(el('p', 'drawn', card.drawn));
 		art.append(w);
 
 		if (card.img) {
@@ -1454,6 +1733,7 @@ const sources = [
 		}
 		art.append(el('h3', '', card.title));
 		if (card.sub) art.append(el('p', 'sub', card.sub));
+		if (card.no) art.append(el('p', 'no', card.no));
 		if (card.body) {
 			const b = el('p', card.verse ? 'body verse' : 'body', card.body);
 			b.addEventListener('click', () => b.classList.toggle('open'));
@@ -1885,6 +2165,8 @@ const sources = [
 	:global(.card.nope) > :global(:not(.nopeline)) { display: none; }
 	:global(.card.nope) { padding-block: 8px; }
 	:global(.card .nopeline) { color: var(--dim); font-size: 0.8rem; margin: 0; }
+	:global(.card .no) { color: var(--dim); font-size: 0.7rem; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+	:global(.card .why .drawn) { font-size: 0.7rem; overflow-wrap: anywhere; }
 	:global(.card .credit) { color: var(--dim); font-size: 0.7rem; margin: 8px 0 0; }
 	:global(.card.quiet .sub), :global(.card.quiet .body), :global(.card.quiet .credit) { display: none; }
 	:global(.card.quiet) { cursor: pointer; }

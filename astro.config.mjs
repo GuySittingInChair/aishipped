@@ -15,7 +15,7 @@ const buildStamp = {
 // The only servers the pages may fetch from: the public collections behind the feed, and Ollama on the
 // visitor's own computer. Anything else (an injected tracker, a swapped-in script) is refused by the browser.
 const API = [
-	'https://en.wikipedia.org', 'https://*.wikipedia.org', 'https://commons.wikimedia.org', 'https://api.wikimedia.org',
+	'https://en.wikipedia.org', 'https://*.wikipedia.org', 'https://en.wikivoyage.org', 'https://commons.wikimedia.org', 'https://api.wikimedia.org',
 	'https://www.wikidata.org', 'https://query.wikidata.org',
 	'https://www.loc.gov', 'https://api.inaturalist.org', 'https://api.europeana.eu', 'https://api.vam.ac.uk',
 	'https://api.wellcomecollection.org', 'https://openaccess-api.clevelandart.org', 'https://api.artic.edu',
