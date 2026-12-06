@@ -340,7 +340,7 @@ const sources = [
 			});
 		}
 		if (!out.length) throw new Error('nothing showable');
-		const drawn = `numbers drawn for this batch, each from 1 to ${fmt(n)} (✓ shown, ✗ nothing showable there, so drawn again): ${log.slice(0, 80).join(', ')}${log.length > 80 ? `, and ${log.length - 80} more` : ''}`;
+		const drawn = `numbers drawn for this batch, each from 1 to ${fmt(n)} (✓ shown, ✗ nothing showable there or already shown to you, so drawn again): ${log.slice(0, 80).join(', ')}${log.length > 80 ? `, and ${log.length - 80} more` : ''}`;
 		for (const c of out) c.drawn = drawn;
 		return out;
 	}
@@ -1212,7 +1212,32 @@ const sources = [
 		},
 		what: (k) => `Project Gutenberg eBook #${k} (eBook numbers run 1 to the newest; unused ones are drawn again)`,
 	};
-	const gutenberg = async () => (fixedData ? shuffle(((await relay('gutenberg', 40, '')).results ?? []).map(gutenbergCard).filter(Boolean)) : numbered(GUTENBERG));
+	// seeded and private mode: the same draw, over this site's weekly copy of Gutenberg's whole catalogue
+	// (scripts/numbers.mjs), so a seeded link still picks eBook numbers from all of it and gives the same books every time
+	type GutMeta = { top: number; per: number; files: number; books: number };
+	const gutMeta = once(() => getJSON('/numbers/gutenberg.json', 8000) as Promise<GutMeta>);
+	const gutFiles = new Map<number, Promise<(0 | [string, string])[]>>();
+	const gutFile = (i: number) => { if (!gutFiles.has(i)) gutFiles.set(i, getJSON(`/numbers/gutenberg-${i}.json`, 8000).catch((e) => { gutFiles.delete(i); throw e; })); return gutFiles.get(i)!; };
+	const GUTENBERG_COPY: Numbered = {
+		of: async () => (await gutMeta()).top, per: 16,
+		get: async (ks) => {
+			const { per } = await gutMeta();
+			return each(ks, async (k) => {
+				const b = (await gutFile(Math.floor((k - 1) / per)))[(k - 1) % per];
+				if (!b) return null;
+				return { id: `gut:${k}`, src: 'gutenberg', title: b[0], sub: b[1], img: `https://www.gutenberg.org/cache/epub/${k}/pg${k}.cover.medium.jpg`, imgAlt: b[0],
+					link: `https://www.gutenberg.org/ebooks/${k}`, linkText: 'read it free', credit: 'Project Gutenberg · public domain' };
+			});
+		},
+		what: (k) => `Project Gutenberg eBook #${k}, from this site's weekly copy of the whole catalogue (unused numbers and non-texts are drawn again)`,
+	};
+	// a refresh never brings back a book this browser has already shown: a number landing on one counts as "not showable"
+	// and is drawn again (seeded links are the exception: the same link must give the same books)
+	const notShownBefore = (L: Numbered): Numbered => ({ ...L, get: async (ks) => (await L.get(ks)).map((c) => (c && unseen(c.id) ? c : null)) });
+	// gutendex is often slow or down (503s): then normal mode draws from this site's copy the same way
+	const gutenberg = async () => (fixedData ? numbered(notShownBefore(GUTENBERG_COPY)) : numbered(notShownBefore(GUTENBERG)).catch(() => numbered(notShownBefore(GUTENBERG_COPY))))
+		// no copy yet (an old build): fall back to the saved most-read batches
+		.catch(async (e) => { if (!fixedData) throw e; return shuffle(((await relay('gutenberg', 40, '')).results ?? []).map(gutenbergCard).filter((c: Card | null) => c && unseen(c.id))) as Card[]; });
 
 	// ---- 78rpm records -------------------------------------------------------------------
 	const REC_FL = '&fl[]=title&fl[]=creator&fl[]=year&fl[]=date&fl[]=subject';

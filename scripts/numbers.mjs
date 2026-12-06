@@ -161,7 +161,70 @@ async function vam() {
 	console.log(`numbers: V&A highest object number found O${max}`);
 }
 
-const jobs = { commons, loc, records, wellcome, vam };
+// ---- Project Gutenberg: the whole catalogue, by eBook number ----------------------------------
+// Gutenberg publishes its full catalogue as one CSV. Seeded and private mode draw eBook numbers 1…top from this
+// copy exactly as normal mode draws them from gutendex, so the "free books" source works the same way everywhere.
+// gutenberg-N.json holds eBook numbers N×PER+1 … (N+1)×PER, one slot each: [title, line under it] or 0 when that
+// number is unused, isn't a text, or matches the never-show list (0 means "drawn again").
+const csvRows = function* (text) {
+	let row = [], f = '', q = false;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i];
+		if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+		else if (c === '"') q = true;
+		else if (c === ',') { row.push(f); f = ''; }
+		else if (c === '\n') { row.push(f.replace(/\r$/, '')); yield row; row = []; f = ''; }
+		else f += c;
+	}
+	if (f || row.length) { row.push(f); yield row; }
+};
+// "Melville, Herman, 1819-1891 [Editor]" → { name: "Herman Melville", years: "1819–1891" }
+const gutAuthor = (a) => {
+	const s = a.replace(/\s*\[[^\]]*\]\s*$/, '').trim();
+	const m = s.match(/,\s*((?:\d+\??|\?)?\s*(?:BCE?)?\s*-\s*(?:\d+\??)?\s*(?:BCE?)?)$/);
+	const base = (m ? s.slice(0, m.index) : s).replace(/\s*\([^)]*\)/g, '').trim();
+	const [last, ...rest] = base.split(', ');
+	// "Ward, Humphry, Mrs." → "Mrs. Humphry Ward"
+	const title = rest.filter((x) => /^(Mrs?|Ms|Miss|Dr|Sir|Lady|Lord|Rev|Mme|Mlle|Baron(ess)?|Count(ess)?)\.?$/.test(x));
+	const first = rest.filter((x) => !title.includes(x));
+	return { name: [...title, ...first, last].filter(Boolean).join(' '), years: m ? m[1].replace(/\s*-\s*/, '–').trim() : '' };
+};
+async function gutenberg() {
+	const { blockRegex } = await import('../src/data/block.mjs');
+	const { readFile } = await import('node:fs/promises');
+	const BLOCK = blockRegex(await readFile(new URL('../src/data/blocklist.txt', import.meta.url), 'utf8'));
+	const r = await fetch('https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv', { headers: UA, signal: AbortSignal.timeout(300000) });
+	if (!r.ok) throw new Error(`${r.status} gutenberg catalogue`);
+	const rows = csvRows(await r.text());
+	const head = rows.next().value;
+	const col = Object.fromEntries(head.map((h, i) => [h, i]));
+	if (col['Text#'] == null || col.Title == null) throw new Error(`unexpected catalogue columns: ${head.join(',')}`);
+	const books = new Map();
+	let blocked = 0;
+	for (const row of rows) {
+		const id = Number(row[col['Text#']]);
+		if (!Number.isInteger(id) || id < 1 || row[col.Type] !== 'Text') continue;
+		const title = row[col.Title].split(/\r?\n/).map((t) => t.trim()).filter(Boolean).join(': ');
+		if (!title) continue;
+		const authors = row[col.Authors] ? row[col.Authors].split('; ').map(gutAuthor) : [];
+		const subjects = row[col.Subjects] ? row[col.Subjects].split('; ').slice(0, 2) : [];
+		const sub = [authors.map((a) => a.name).join(', '), authors[0]?.years, subjects.join('; ')].filter(Boolean).join(' · ');
+		if (BLOCK.test(`${title} \n ${sub} \n ${row[col.Subjects] ?? ''} \n ${row[col.Bookshelves] ?? ''}`)) { blocked++; continue; }
+		books.set(id, [title, sub]);
+	}
+	if (books.size < 50000) throw new Error(`only ${books.size} books in the catalogue: keeping last week's copy`);
+	const top = Math.max(...books.keys());
+	const PER = 500;
+	const files = Math.ceil(top / PER);
+	for (let i = 0; i < files; i++) {
+		const slots = Array.from({ length: PER }, (_, j) => books.get(i * PER + j + 1) ?? 0);
+		await writeFile(new URL(`gutenberg-${i}.json`, out), JSON.stringify(slots));
+	}
+	await writeFile(new URL('gutenberg.json', out), JSON.stringify({ top, per: PER, files, books: books.size }));
+	console.log(`numbers: gutenberg ${books.size} texts up to eBook #${top} (${blocked} on the never-show list), ${files} files`);
+}
+
+const jobs = { commons, loc, records, wellcome, vam, gutenberg };
 const only = process.argv.slice(2);
 for (const [name, fn] of Object.entries(jobs)) {
 	if (only.length && !only.includes(name)) continue;
