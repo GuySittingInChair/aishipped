@@ -3,49 +3,49 @@ const tiers = [
 	{
 		name: 'devices',
 		items: [
-			['tv-wifi', 'Take the smart TV off Wi-Fi, or at least turn off Viewing Information Services, Interest-Based Ads and Voice Recognition (Settings → General & Privacy → Terms & Privacy on Samsung).'],
-			['ad-id', 'Phone: delete your advertising ID (Android: Settings → Security and privacy → More privacy settings → Ads).'],
-			['perms', 'Phone: take location, microphone and camera away from every app that does not need them.'],
-			['samsung', 'Samsung phones: turn off Customization Service.'],
+			['tv-wifi', 'Take the smart TV off Wi-Fi, or at least turn off Viewing Information Services, Interest-Based Ads and Voice Recognition (Settings → General & Privacy → Terms & Privacy on Samsung).', 'Keep the TV online. It likes to know what you watch.'],
+			['ad-id', 'Phone: delete your advertising ID (Android: Settings → Security and privacy → More privacy settings → Ads).', 'Keep one advertising ID for life, so every app can agree on who you are.'],
+			['perms', 'Phone: take location, microphone and camera away from every app that does not need them.', 'Give the flashlight app your location, your microphone and your camera.'],
+			['samsung', 'Samsung phones: turn off Customization Service.', 'Leave Customization Service on. Strangers should know your taste.'],
 		],
 	},
 	{
 		name: 'network',
 		items: [
-			['private-dns', 'Phone: set Private DNS to dns.adguard-dns.com to block trackers in every app.'],
-			['home-dns', 'Home: run AdGuard Home or Pi-hole on an always-on computer and point the router DNS at it. Blocks trackers for every device in the house.'],
+			['private-dns', 'Phone: set Private DNS to dns.adguard-dns.com to block trackers in every app.', 'Let every app phone home whenever it feels like it.'],
+			['home-dns', 'Home: run AdGuard Home or Pi-hole on an always-on computer and point the router DNS at it. Blocks trackers for every device in the house.', 'Give the fridge, the TV and the doorbell an open line out.'],
 		],
 	},
 	{
 		name: 'browser',
 		items: [
-			['firefox', 'Use Firefox with the uBlock Origin extension.'],
-			['cookies', 'Reject cookies when asked, or let uBlock hide the banners.'],
-			['tor', 'Keep Tor Browser around for anything you want fully unlinked.'],
+			['firefox', 'Use Firefox with the uBlock Origin extension.', 'Browse with a browser made by an advertising company, and no blocker.'],
+			['cookies', 'Reject cookies when asked, or let uBlock hide the banners.', 'Click "accept all". Reading is for people with time.'],
+			['tor', 'Keep Tor Browser around for anything you want fully unlinked.', 'Assume nobody would ever look at your searches.'],
 		],
 	},
 	{
 		name: 'feeds',
 		items: [
-			['rss', 'Move the sources you actually like into an RSS reader. You pick every one; nothing is ranked.'],
-			['apps', 'Delete or log out of the apps whose feeds leave you worse off.'],
-			['fedi', 'If you want social media, try Mastodon or the wider fediverse: volunteer-run, no ads, no algorithm.'],
+			['rss', 'Move the sources you actually like into an RSS reader. You pick every one; nothing is ranked.', 'Never choose what you read. Wait to be told.'],
+			['apps', 'Delete or log out of the apps whose feeds leave you worse off.', 'Keep the apps that make you feel worse. Put them on the first screen.'],
+			['fedi', 'If you want social media, try Mastodon or the wider fediverse: volunteer-run, no ads, no algorithm.', 'Only talk to your friends where someone can sell ads between the sentences.'],
 		],
 	},
 	{
 		name: 'offline',
 		items: [
-			['kiwix', 'Install Kiwix for offline Wikipedia and books.'],
-			['library', 'Keep your own music and video library (Jellyfin plays it on any device).'],
-			['phone-off', 'Spend a day with the phone off, outside.'],
+			['kiwix', 'Install Kiwix for offline Wikipedia and books.', 'Keep nothing offline. The connection has never failed anyone.'],
+			['library', 'Keep your own music and video library (Jellyfin plays it on any device).', 'Rent all your music and films forever, and own none of them.'],
+			['phone-off', 'Spend a day with the phone off, outside.', 'Sleep with the phone. Check it before you check whether you slept.'],
 		],
 	},
 	{
 		name: 'data they already have',
 		items: [
-			['google', 'Google: myaccount.google.com → Data & privacy → delete history, pause activity, turn off personalized ads.'],
-			['samsung-del', 'Samsung: request deletion at privacy.samsung.com.'],
-			['brokers', 'Data brokers (Spokeo, Whitepages, etc.): use each one\'s free opt-out form.'],
+			['google', 'Google: myaccount.google.com → Data & privacy → delete history, pause activity, turn off personalized ads.', 'Keep every search since 2009. You may want to feel strange about it later.'],
+			['samsung-del', 'Samsung: request deletion at privacy.samsung.com.', 'Never ask what they have on you. It would only upset you.'],
+			['brokers', 'Data brokers (Spokeo, Whitepages, etc.): use each one\'s free opt-out form.', 'Leave your home address on the people-finder sites. Someone may want to find you.'],
 		],
 	},
 ];
@@ -55,14 +55,16 @@ const total = tiers.reduce((n, t) => n + t.items.length, 0);
 <section id="unplug">
 	<h2>unplug</h2>
 	<p class="lede">Everything here is free. Your progress is saved in this browser only.</p>
+	<p class="flip"><button id="invert" type="button" aria-pressed="false">invert</button> <span id="flipNote">Charlie Munger's method: to find what works, list what would guarantee failure.</span></p>
 	<p class="progress"><span><span id="done">0</span>/{total} done</span> <span class="bar"><span id="fill"></span></span></p>
 	{tiers.map((t) => (
 		<fieldset>
 			<legend>{t.name}</legend>
-			{t.items.map(([id, text]) => (
+			{t.items.map(([id, text, bad]) => (
 				<label>
 					<input type="checkbox" data-id={id} />
-					<span>{text}</span>
+					<span class="good">{text}</span>
+					<span class="bad">{bad}</span>
 				</label>
 			))}
 		</fieldset>
@@ -90,9 +92,29 @@ const total = tiers.reduce((n, t) => n + t.items.length, 0);
 		});
 	}
 	update();
+
+	// Inverted view: every step reads as advice for staying hooked. Ticked steps show as advice you ignored.
+	const flip = document.getElementById('invert')!;
+	flip.addEventListener('click', () => {
+		const on = document.getElementById('unplug')!.classList.toggle('inverted');
+		const done = boxes.filter((b) => b.checked).length;
+		flip.setAttribute('aria-pressed', String(on));
+		flip.textContent = on ? 'turn it back over' : 'invert';
+		document.getElementById('flipNote')!.textContent = on
+			? `How to guarantee you never unplug. You are following ${boxes.length - done} of ${boxes.length} right now.`
+			: "Charlie Munger's method: to find what works, list what would guarantee failure.";
+	});
 </script>
 
 <style>
+	.flip { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; color: var(--dim); font-size: 0.9rem; }
+	.flip button { font: inherit; background: none; color: var(--amber); border: 1px solid var(--amber); border-radius: 4px; padding: 5px 12px; cursor: pointer; }
+	.bad { display: none; }
+	.inverted .bad { display: inline; color: var(--red); }
+	.inverted .good { display: none; }
+	.inverted input { visibility: hidden; }
+	.inverted label { cursor: default; pointer-events: none; }
+	.inverted .flip { color: var(--red); }
 	.progress { display: flex; align-items: center; gap: 12px; color: var(--green); }
 	.bar { flex: 1; max-width: 240px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 	#fill { display: block; height: 100%; width: 0; background: var(--green); transition: width 0.3s; }

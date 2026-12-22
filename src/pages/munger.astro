@@ -1,0 +1,393 @@
+---
+import Base from '../layouts/Base.astro';
+import list from '../data/misjudgment.json';
+---
+
+<Base title="The trap" description="A small fake app that uses Charlie Munger's list of human misjudgments on you, on purpose, then prints a receipt of what it did.">
+	<main class="mg">
+		<p class="prompt"><a href="/">aishipped.lol</a> / the trap</p>
+		<h1>show me the incentive</h1>
+		<p class="intro">
+			Charlie Munger spent decades collecting the ways a mind goes wrong. His list has 25 entries. He used it to
+			avoid mistakes. A free app can use the same list to cause them.
+		</p>
+		<p class="intro">
+			Below is a small fake app that uses some of them on you, on purpose. Play for as long as you like. When you
+			quit, it prints a receipt of what it did to you.
+		</p>
+		<p class="dim">No money, no account. Nothing you do here is saved or sent.</p>
+
+		<div class="stage">
+			<div class="phone" id="phone">
+				<div class="scr" id="cover">
+					<div class="plant big">🪴</div>
+					<p class="logo">sprout</p>
+					<p class="soft">the feel-good growing app</p>
+					<button class="go" id="open">open the app</button>
+				</div>
+
+				<div class="scr" id="who" hidden>
+					<div class="plant big">🎁</div>
+					<p class="head">50 free seeds, just for you!</p>
+					<p class="soft">First, tell us who you are:</p>
+					<button class="go" data-who="serious">I'm a serious grower</button>
+					<button class="ghost" data-who="casual">just looking</button>
+				</div>
+
+				<div class="scr" id="game" hidden>
+					<div class="topbar"><span>🌱 <b id="seeds">50</b></span><span id="crowd"></span><button id="quit" type="button">quit</button></div>
+					<div class="plant" id="plant">🪴</div>
+					<div class="reels" id="reels" aria-live="polite"><span>🌻</span><span>🍓</span><span>🌵</span></div>
+					<p class="msg" id="msg">pull to grow!</p>
+					<button class="go pull" id="pull">PULL</button>
+					<div class="streak"><span id="streakText">🔥 streak ends in 12s</span><i><b id="streakBar"></b></i></div>
+					<p class="rank" id="rank"></p>
+				</div>
+
+				<div class="scr pop" id="pop" hidden role="dialog" aria-modal="true" aria-labelledby="popHead">
+					<div class="plant big" id="popIcon"></div>
+					<p class="head" id="popHead"></p>
+					<p class="soft" id="popText"></p>
+					<button class="go" id="popYes"></button>
+					<button class="ghost tiny" id="popNo"></button>
+				</div>
+
+				<div class="scr" id="over" hidden>
+					<div class="plant big">🥀</div>
+					<p class="head">you got out.</p>
+					<button class="go" id="again">go back in</button>
+				</div>
+			</div>
+
+			<div class="paper" id="paper" hidden tabindex="-1" aria-label="Your receipt">
+				<div id="receipt"></div>
+				<button id="copy" type="button">copy receipt</button>
+			</div>
+		</div>
+
+		<section id="list">
+			<h2>the 25, and what to do about them</h2>
+			<p class="lede">Think of one app you open too much. Tap everything it does to you.</p>
+			<div class="grid">
+				{list.map((d) => (
+					<button type="button" class="card" aria-pressed="false" data-n={d.n}>
+						<span class="no">{String(d.n).padStart(2, '0')} <em></em></span>
+						<b>{d.name}</b>
+						<span class="use">{d.use}</span>
+					</button>
+				))}
+			</div>
+			<div class="verdict" id="verdict" aria-live="polite">
+				<h3 id="vHead">nothing picked yet</h3>
+				<p id="vText">Your way out gets written here as you tap.</p>
+				<ol id="vPlan"></ol>
+			</div>
+		</section>
+
+		<section>
+			<h2>where this comes from</h2>
+			<p>
+				The names and numbering follow Munger's talk <a href="https://fs.blog/great-talks/psychology-human-misjudgment/">The
+				Psychology of Human Misjudgment</a>, in the version he rewrote for <em>Poor Charlie's Almanack</em>. The app
+				examples and the advice are this site's, not his. On slot machines, though, he got there first:
+			</p>
+			<blockquote>
+				"The most addictive forms of gambling provide a lot of near misses and each one triggers Deprival-Superreaction
+				Tendency. Some slot machine creators are vicious in exploiting this weakness of man."
+			</blockquote>
+			<p>Done here? <a href="/#unplug">Unplug something</a>. It takes less time than the game did.</p>
+		</section>
+	</main>
+</Base>
+
+<script>
+	import list from '../data/misjudgment.json';
+	import { resultAt, reelsFor, trapStats, type Pull } from '../lib/trap';
+
+	const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+	const SYMBOLS = ['🌻', '🍓', '🌵', '🍄', '🌽', '🍋', '🌶️'];
+	const STREAK = 12; // seconds before the streak "ends"; it never really does
+	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const screens = ['cover', 'who', 'game', 'pop', 'over'];
+
+	let seeds = 50, serious = false, spinning = false, playing = false, busyPop = false;
+	let started = 0, lastStop = 0, quitTap = 0, quits = 0, left = STREAK, saves = 0, scares = 0;
+	let pulls: Pull[] = [];
+	let fired = new Map<number, string>(); // tendency number → what the app did
+	let ticker: ReturnType<typeof setInterval> | undefined;
+	let onYes = () => {}, onNo = () => {};
+
+	function show(id: string) {
+		for (const s of screens) $(s).hidden = s !== id && !(id === 'pop' && s === 'game');
+	}
+
+	// ── opening ──
+	$('open').onclick = () => {
+		started = performance.now();
+		fired.set(9, 'gave you 50 seeds so you would owe it something');
+		show('who');
+	};
+	document.querySelectorAll<HTMLButtonElement>('[data-who]').forEach((b) => (b.onclick = () => {
+		serious = b.dataset.who === 'serious';
+		fired.set(4, 'made its choice bright and yours grey');
+		if (serious) fired.set(5, 'got you to say you were "a serious grower"');
+		playing = true;
+		left = STREAK;
+		show('game');
+		paint();
+		ticker = setInterval(tick, 1000);
+		$('pull').focus();
+	}));
+
+	// ── the pressure: a crowd, a rival and a clock, all invented ──
+	function paint() {
+		$('seeds').textContent = String(seeds);
+		$('rank').textContent = `#2 of 40 · Marcus is ${10 + (pulls.length * 7) % 30} seeds ahead of you`;
+		$('crowd').textContent = `👥 ${(2913 + ((pulls.length * 37) % 211)).toLocaleString('en-US')} growing now`;
+		fired.set(8, 'invented Marcus, who is always slightly ahead of you');
+		fired.set(15, 'made up the number of people playing. there was only you');
+	}
+	function tick() {
+		if (!playing || busyPop || spinning) return;
+		left--;
+		if (left <= 0) { left = STREAK; scares++; $('msg').textContent = 'phew! we saved your streak ♥'; }
+		if (left <= 6) fired.set(17, 'ran a countdown to nothing');
+		drawStreak();
+	}
+	function drawStreak() {
+		$('streakText').textContent = left <= 5 ? `🔥 HURRY! streak ends in ${left}s` : `🔥 streak ends in ${left}s`;
+		$('streakBar').style.width = `${(left / STREAK) * 100}%`;
+		$('game').classList.toggle('hurry', left <= 5);
+	}
+
+	// ── the pull ──
+	$('pull').onclick = () => {
+		if (spinning || busyPop) return;
+		const now = performance.now();
+		if (pulls.length) pulls[pulls.length - 1].wait = now - lastStop;
+		if (left <= 5) saves++;
+		spinning = true;
+		left = STREAK;
+		drawStreak();
+		const n = pulls.length, result = resultAt(n), want = reelsFor(result, n, SYMBOLS);
+		const cells = [...$('reels').children] as HTMLElement[];
+		$('reels').className = 'reels';
+		$('msg').textContent = '…';
+		cells.forEach((c, i) => {
+			c.classList.add('spin');
+			const roll = calm ? undefined : setInterval(() => (c.textContent = SYMBOLS[Math.floor(performance.now() / 60 + i * 2) % SYMBOLS.length]), 60);
+			// a near miss makes you wait longer for the last reel
+			setTimeout(() => {
+				clearInterval(roll);
+				c.classList.remove('spin');
+				c.textContent = want[i];
+				if (i === 2) stop(result);
+			}, 350 + i * 300 + (i === 2 && result !== 'loss' ? 600 : 0));
+		});
+	};
+	function stop(result: 'win' | 'near' | 'loss') {
+		spinning = false;
+		lastStop = performance.now();
+		pulls.push({ result, wait: null });
+		if (!playing) return;
+		if (result === 'win') { seeds += 40; fired.set(1, 'paid you at uneven times so you would keep checking'); }
+		else seeds = Math.max(0, seeds - 5);
+		if (result === 'near') fired.set(14, 'showed you "almost" when it had already decided you lost');
+		$('reels').classList.add(result);
+		$('msg').textContent = result === 'win' ? '+40 SEEDS! you\'re on fire!' : result === 'near' ? 'SO CLOSE! one more?' : 'good try!';
+		$('plant').textContent = seeds > 120 ? '🌳' : seeds > 60 ? '🌿' : '🪴';
+		paint();
+		const n = pulls.length;
+		if (n === 4) setTimeout(askBecause, 700);
+		if (n === 9) setTimeout(shop, 700);
+	}
+
+	// ── interruptions ──
+	function pop(icon: string, head: string, text: string, yes: string, no: string, y: () => void, x: () => void) {
+		busyPop = true;
+		$('popIcon').textContent = icon; $('popHead').textContent = head; $('popText').textContent = text;
+		$('popYes').textContent = yes; $('popNo').textContent = no;
+		onYes = y; onNo = x;
+		show('pop');
+		$('popYes').focus();
+	}
+	const back = () => { busyPop = false; lastStop = performance.now(); show('game'); $('pull').focus(); };
+	$('popYes').onclick = () => onYes();
+	$('popNo').onclick = () => onNo();
+	function askBecause() {
+		if (!playing || busyPop) return;
+		fired.set(24, 'gave you a "because" with no reason behind it');
+		pop('🔔', 'Turn on reminders?', 'Please turn on reminders, because we would like to send you reminders.', 'YES PLEASE', 'no', back, back);
+	}
+	function shop() {
+		if (!playing || busyPop) return;
+		fired.set(16, 'crossed out a price nobody ever paid');
+		fired.set(22, 'quoted experts who don\'t exist');
+		pop('💎', '1,000 seeds: $99.99 → $4.99', 'Recommended by 9 in 10 plant experts. Offer ends soon!', 'WOW, OK', 'no thanks, I hate savings',
+			() => { fired.set(16, 'crossed out a price nobody ever paid, and you said "wow, ok"'); back(); }, back);
+	}
+
+	// ── getting out: one guilt trip, then the door opens. Escape always works at once. ──
+	$('quit').onclick = () => {
+		if (busyPop) return;
+		quits++;
+		if (!quitTap) quitTap = performance.now();
+		if (quits > 1) return finish();
+		fired.set(2, 'used a sad houseplant to make you stay');
+		if (serious) fired.set(5, 'got you to say you were "a serious grower", then used it against you');
+		pop('🥺', 'Leaving already?', `Your plant will miss you. You'll lose ${seeds} seeds${serious ? ', and serious growers don\'t quit' : ' and your streak'}.`,
+			'KEEP GROWING', 'let it die', back, finish);
+	};
+	document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && playing) { quitTap ||= performance.now(); finish(); } });
+
+	function finish() {
+		const end = performance.now();
+		playing = false; busyPop = false;
+		clearInterval(ticker);
+		show('over');
+		print(Math.round((end - started) / 1000), (end - quitTap) / 1000);
+	}
+
+	// ── the receipt ──
+	let plain = '';
+	function print(seconds: number, exit: number) {
+		const s = trapStats(pulls), sec = (ms: number) => (ms / 1000).toFixed(1) + 's';
+		const time = seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`;
+		const rows: [string, string][] = [['time taken from you', time], ['pulls', String(s.pulls)], ['wins', String(s.wins)], ['"so close"', String(s.near)], ['plain losses', String(s.losses)]];
+		if (saves) rows.push(['rushed to save a fake streak', `${saves}×`]);
+		if (scares) rows.push(['ignored it. nothing happened', `${scares}×`]);
+		rows.push(['from "quit" to actually out', exit.toFixed(1) + 's']);
+		const notes: string[] = [];
+		if (s.enough) {
+			const faster = s.nearWait! < s.lossWait!;
+			notes.push(`After "so close" you pulled again in ${sec(s.nearWait!)}. After a plain loss, ${sec(s.lossWait!)}. ${faster ? 'Almost winning sped you up.' : 'Almost winning didn\'t speed you up. Good.'} (One short game, so take it as a hint.)`);
+		}
+		notes.push(s.pulls === 0 ? 'You never pulled once. That is the best possible score.' : `Every result was decided before you arrived. Pull ${s.pulls + 1} was going to be ${{ win: 'a win', near: 'another "so close"', loss: 'a plain loss' }[resultAt(s.pulls)]}. Everyone gets the same order.`);
+		if (fired.size >= 3) fired.set(25, 'all of the above, pushing the same way at once');
+		const used = [...fired].sort((a, b) => a[0] - b[0]);
+		const name = (n: number) => list[n - 1].name.toUpperCase();
+
+		const box = $('receipt');
+		box.replaceChildren();
+		const add = (cls: string, ...parts: string[]) => {
+			const p = document.createElement('div');
+			p.className = cls;
+			for (const t of parts) { const x = document.createElement('span'); x.textContent = t; p.append(x); }
+			box.append(p);
+		};
+		add('r-head', 'SPROUT');
+		add('r-sub', 'thank you for your attention');
+		for (const [a, b] of rows) add('r-row', a, b);
+		add('r-title', `USED ON YOU: ${used.length} OF 25`);
+		for (const [n, what] of used) { add('r-row', `#${n} ${name(n)}`, '1'); add('r-what', what); }
+		add('r-total', 'SEEDS, CASH VALUE', '$0.00');
+		for (const t of notes) add('r-note', t);
+		add('r-sub', 'no refunds on time');
+
+		plain = ['aishipped.lol/munger', ...rows.map(([a, b]) => `${a}: ${b}`), `used on me: ${used.length} of Munger's 25`, ...used.map(([n, w]) => `#${n} ${list[n - 1].name}: ${w}`), 'seeds, cash value: $0.00'].join('\n');
+		$('paper').hidden = false;
+		$('paper').classList.remove('out');
+		void $('paper').offsetWidth;
+		$('paper').classList.add('out');
+		$('paper').focus({ preventScroll: true });
+		$('paper').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' });
+		for (const c of cards) c.querySelector('em')!.textContent = fired.has(+c.dataset.n!) ? 'used on you just now' : '';
+	}
+	$('copy').onclick = async () => {
+		try { await navigator.clipboard.writeText(plain); $('copy').textContent = 'copied'; } catch { $('copy').textContent = 'could not copy'; }
+		setTimeout(() => ($('copy').textContent = 'copy receipt'), 1800);
+	};
+	$('again').onclick = () => {
+		seeds = 50; pulls = []; fired = new Map(); quits = quitTap = saves = scares = 0; spinning = false;
+		$('paper').hidden = true;
+		$('plant').textContent = '🪴'; $('msg').textContent = 'pull to grow!'; $('reels').className = 'reels';
+		started = performance.now();
+		fired.set(9, 'gave you 50 seeds so you would owe it something');
+		show('who');
+	};
+
+	// ── the list: tick what one app does, get the way out ──
+	const cards = [...document.querySelectorAll<HTMLButtonElement>('#list .card')];
+	for (const c of cards) c.onclick = () => { c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true')); verdict(); };
+	function verdict() {
+		const on = cards.filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => list[+c.dataset.n! - 1]);
+		const n = on.length;
+		$('verdict').classList.toggle('hot', n >= 3);
+		$('vHead').textContent = n === 0 ? 'nothing picked yet' : n < 3 ? `${n} of 25` : `${n} of 25: lollapalooza`;
+		$('vText').textContent = n === 0 ? 'Your way out gets written here as you tap.' : n < 3 ? 'One or two you can handle by noticing them. Start here:' : 'That many pushing the same way is hard to beat by willpower. Change the setup instead:';
+		$('vPlan').replaceChildren(...on.map((d) => { const li = document.createElement('li'); li.textContent = d.guard; return li; }));
+	}
+</script>
+
+<style is:global>
+	.mg [hidden] { display: none !important; }
+	.mg .prompt { padding-top: 28px; margin: 0; color: var(--dim); }
+	.mg h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); margin: 4px 0 12px; }
+	.mg .intro { max-width: 62ch; margin: 0 0 12px; }
+	.mg .dim { color: var(--dim); }
+	.mg blockquote { margin: 16px 0; padding-left: 16px; border-left: 3px solid var(--amber); color: var(--amber); max-width: 62ch; }
+	.mg .stage { display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; align-items: flex-start; padding: 24px 0 56px; }
+
+	/* the fake app: deliberately loud, unlike the rest of the site */
+	.mg .phone { position: relative; width: 310px; height: 540px; border-radius: 34px; border: 8px solid #26302a; background: #fff4d6; color: #3b2a4a; overflow: hidden; font-family: system-ui, sans-serif; flex: none; }
+	.mg .scr { position: absolute; inset: 0; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; }
+	.mg .scr p { margin: 0; line-height: 1.35; }
+	.mg .plant { font-size: 60px; line-height: 1.1; }
+	.mg .plant.big { font-size: 84px; }
+	.mg .logo { font-size: 40px; font-weight: 800; color: #17804a; }
+	.mg .head { font-size: 22px; font-weight: 800; }
+	.mg .soft { color: #6b5a78; }
+	.mg .go { font: 800 18px system-ui, sans-serif; background: #e0245e; color: #fff; border: 0; border-radius: 16px; padding: 14px 22px; box-shadow: 0 5px 0 #97123b; cursor: pointer; width: 100%; }
+	.mg .go:active { transform: translateY(4px); box-shadow: 0 1px 0 #97123b; }
+	.mg .ghost { font: 14px system-ui, sans-serif; background: none; border: 0; color: #7d6f87; cursor: pointer; padding: 10px; }
+	.mg .ghost.tiny { font-size: 12px; }
+	.mg #game { justify-content: space-between; }
+	.mg .topbar { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+	.mg #quit { font: 12px system-ui, sans-serif; color: #7d6f87; background: none; border: 0; padding: 8px 4px; cursor: pointer; }
+	.mg .reels { display: flex; gap: 8px; }
+	.mg .reels span { width: 78px; height: 84px; display: grid; place-items: center; font-size: 44px; background: #fff; border-radius: 14px; border: 3px solid #f2c14e; }
+	.mg .reels .spin { opacity: 0.65; }
+	.mg .reels.win span { background: #b9f5cf; border-color: #17804a; }
+	.mg .reels.near span:nth-child(-n + 2) { background: #ffe08a; }
+	.mg .msg { font-size: 19px; font-weight: 800; min-height: 26px; }
+	.mg .pull { font-size: 26px; padding: 18px; }
+	.mg .streak { width: 100%; font-size: 13px; font-weight: 700; }
+	.mg .streak i { display: block; height: 8px; background: #ead9ad; border-radius: 4px; margin-top: 4px; overflow: hidden; }
+	.mg .streak b { display: block; height: 100%; width: 100%; background: #ff8a00; }
+	.mg .hurry .streak { color: #c0132f; }
+	.mg .hurry .streak b { background: #c0132f; }
+	.mg .rank { font-size: 12.5px; color: #6b5a78; }
+	.mg .pop { background: #fff4d6; }
+
+	.mg .paper { width: 340px; max-width: 100%; background: #f4f1e8; color: #222; padding: 22px 18px 18px; font-size: 12.5px; line-height: 1.45; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%, 80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px), 55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%, 30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px), 5% 100%, 0 calc(100% - 8px)); }
+	.mg .paper:focus { outline: none; }
+	.mg .paper.out #receipt { animation: feedout 1.6s steps(22) both; }
+	@keyframes feedout { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+	.mg .r-head { text-align: center; font-size: 22px; font-weight: 700; letter-spacing: 0.2em; }
+	.mg .r-sub { text-align: center; margin-bottom: 12px; }
+	.mg .r-row { display: flex; justify-content: space-between; gap: 12px; }
+	.mg .r-row span:last-child { flex: none; }
+	.mg .r-title { border-top: 1px dashed #777; margin-top: 10px; padding: 10px 0 4px; font-weight: 700; }
+	.mg .r-what { color: #5b5b55; padding: 0 28px 6px 12px; }
+	.mg .r-total { display: flex; justify-content: space-between; border: 1px dashed #777; border-width: 1px 0; margin: 8px 0 10px; padding: 8px 0; font-weight: 700; font-size: 15px; }
+	.mg .r-note { margin-bottom: 10px; }
+	.mg #copy { font: inherit; width: 100%; padding: 9px; margin-bottom: 8px; background: #222; color: #f4f1e8; border: 0; cursor: pointer; }
+
+	.mg .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+	.mg .card { font: inherit; text-align: left; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+	.mg .card b { color: var(--green); font-weight: 600; }
+	.mg .card .no { color: var(--dim); font-size: 0.8rem; }
+	.mg .card em { color: var(--amber); font-style: normal; }
+	.mg .card .use { font-size: 0.86rem; line-height: 1.5; }
+	.mg .card:hover { border-color: var(--green); }
+	.mg .card[aria-pressed='true'] { border-color: var(--red); background: #1d1213; }
+	.mg .card[aria-pressed='true'] b { color: var(--red); }
+	.mg .verdict { margin: 20px 0 40px; padding: 16px 18px; border: 1px solid var(--green); border-radius: 6px; }
+	.mg .verdict h3 { margin: 0 0 4px; }
+	.mg .verdict p { margin: 0; }
+	.mg .verdict.hot { border-color: var(--red); }
+	.mg .verdict.hot h3 { color: var(--red); }
+	.mg :is(button, a):focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+	.mg section { padding-top: 40px; }
+	@media (prefers-reduced-motion: reduce) { .mg .paper.out #receipt { animation: none; } }
+</style>
