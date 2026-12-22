@@ -45,6 +45,9 @@ const sources = [
 			<button data-order="az" title="each chapter sorted A to Z by title">A–Z</button>
 			<button id="shuffleBtn" title="a new random seed: the same link always gives the same cards in the same order">shuffle</button>
 		</span>
+		<label class="stopme">stop me <select id="stopSel" title="choose now when the feed ends. it really ends">
+			<option value="0">never</option><option value="5">in 5 min</option><option value="10">in 10 min</option><option value="20">in 20 min</option><option value="40">in 40 min</option>
+		</select></label>
 		<button id="tuneBtn" aria-expanded="false" aria-controls="tune">tune</button>
 		<button id="savedBtn" aria-controls="saved">saved <span id="savedCount">0</span></button>
 	</div>
@@ -60,7 +63,7 @@ const sources = [
 				<li><b>any ranking runs on your computer.</b> Taste matching uses your own words, or a model on your own machine through Ollama. No server sees your profile.</li>
 				<li><b>what you do stays here.</b> This page has no analytics. To learn your taste it notes what you save, open, ask more of, turn down, skip past and look at, in this browser only: never sent anywhere, and every one is on <a href="/signals">my signals</a> to switch off or delete.</li>
 				<li><b>everything is credited and linked.</b> All of it comes from museums, Wikipedia, NASA and people who share their work openly.</li>
-				<li><b>it shows you the clock.</b> The time you've spent is at the top, and every chapter ends with a place to stop.</li>
+				<li><b>it shows you the clock.</b> The time you've spent is at the top, and every chapter ends with a place to stop. Set <em>stop me</em> and the feed ends when you said it would.</li>
 			</ol>
 			<p class="seedline" id="seedLine" hidden></p>
 			<p class="keys">keys: <kbd>j</kbd>/<kbd>k</kbd> next/previous card · <kbd>s</kbd> save · <kbd>m</kbd> more like this · <kbd>x</kbd> not for me</p>
@@ -1923,8 +1926,43 @@ const sources = [
 		remember();
 		if (nearBottom()) more();
 	}
+	// ---- stop me: you pick the end before you start, and the feed keeps to it -------------------------------
+	// Cards fetched ahead stay in the page but hidden (every sibling after the end card), so "5 more" loses nothing.
+	const STOP_KEY = 'aishipped.feed.stop';
+	const stopSel = document.getElementById('stopSel') as HTMLSelectElement;
+	let stopped = false, stopTimer: ReturnType<typeof setTimeout> | undefined, extended = 0;
+	function armStop(min: number) {
+		clearTimeout(stopTimer);
+		if (min > 0) stopTimer = setTimeout(() => endFeed(min), min * 60000);
+	}
+	function endFeed(min: number) {
+		stopped = true;
+		const mins = Math.max(1, Math.round((Date.now() - t0) / 60000));
+		const seen = [...stream.children].filter((c) => c.getBoundingClientRect().top < innerHeight);
+		const cards = seen.filter((c) => c.tagName === 'ARTICLE').length;
+		const end = el('div', 'theend');
+		const again = el('button', '', '5 more minutes') as HTMLButtonElement;
+		again.onclick = () => { extended++; stopped = false; end.remove(); armStop(5); more(); };
+		end.append(
+			el('p', 'big', 'the end.'),
+			el('p', '', extended ? `You asked for more time ${extended === 1 ? 'once' : `${extended} times`}. ${mins} minutes in all.` : `You said ${min} minutes before you started. That was the clear-headed version of you.`),
+			el('p', '', `${cards} card${cards === 1 ? '' : 's'} seen, ${saved.length} in your saved list. Nothing is lost by closing this.`),
+			again,
+		);
+		const last = seen.at(-1);
+		if (last) last.after(end); else stream.append(end);
+		document.getElementById('sentinel')!.textContent = '';
+		end.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+	}
+	try { const v = localStorage.getItem(STOP_KEY); if (v && +v > 0) { if (![...stopSel.options].some((o) => o.value === v)) stopSel.add(new Option(`in ${v} min`, v)); stopSel.value = v; armStop(+v); } } catch {}
+	stopSel.addEventListener('change', () => {
+		try { +stopSel.value ? localStorage.setItem(STOP_KEY, stopSel.value) : localStorage.removeItem(STOP_KEY); } catch {}
+		if (!stopped) armStop(+stopSel.value);
+	});
+
 	let sinceBreak = 0;
 	function more(n = SEED !== null ? 1 : 8) {
+		if (stopped) return;
 		const sentinel = document.getElementById('sentinel')!;
 		const want = +chapterInput.value;
 		if (order !== 'drawn') sentinel.textContent = `gathering chapter ${chapter}: ${batch.length} of ${want} cards, then ${order === 'az' ? 'A to Z' : `shuffled with seed ${SEED}`}…`;
@@ -2117,6 +2155,7 @@ const sources = [
 	.order button:first-child { border-radius: 4px 0 0 4px; }
 	.order button:last-child { border-radius: 0 4px 4px 0; }
 	.order button.on { color: var(--amber); border-color: var(--amber); position: relative; }
+	@media (max-width: 640px) { .bar { flex-wrap: wrap; row-gap: 6px; } .spacer { display: none; } }
 	@media (max-width: 560px) { .stat { display: none; } .order button { padding: 5px 6px; } }
 	.seedline { color: var(--amber); font-size: 0.8rem; border: 1px dashed var(--amber); border-radius: 4px; padding: 8px 10px; }
 	.seedline button { font-size: 0.75rem; padding: 2px 6px; }
@@ -2198,6 +2237,13 @@ const sources = [
 	:global(.card.quiet) { cursor: pointer; }
 
 	:global(.chapter) { text-align: center; padding: 28px 0; color: var(--dim); border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+	:global(.theend) { text-align: center; padding: 72px 16px 40vh; }
+	:global(.theend ~ *) { display: none !important; }
+	:global(.theend .big) { color: var(--green); font-size: 2rem; margin: 0 0 8px; }
+	:global(.theend p) { margin: 0 auto 8px; max-width: 52ch; }
+	:global(.theend button) { font: inherit; margin-top: 16px; background: none; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+	.stopme { color: var(--dim); font-size: 0.8rem; white-space: nowrap; }
+	.stopme select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 3px; }
 	:global(.chapter .big) { color: var(--green); font-size: 1.1rem; margin: 0 0 4px; }
 	:global(.chapter p) { margin: 0; }
 	:global(.letter) { color: var(--amber); font-size: 1.6rem; font-weight: bold; margin: 24px 0 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }

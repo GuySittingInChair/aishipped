@@ -84,6 +84,20 @@ import list from '../data/misjudgment.json';
 			</div>
 		</section>
 
+		<section id="us">
+			<h2>the same list, pointed at this site</h2>
+			<p class="lede">It would be odd to leave ourselves out. These are the ones we use.</p>
+			<ul class="us">
+				<li><b>#1 reward.</b> <a href="/feed">The feed</a> is drawn at random, so a dull card can be followed by a wonderful one. That is the same uneven payout as a slot machine. Every chapter ends with a place to stop, but the pull is real.</li>
+				<li><b>#13 overoptimism.</b> The feed has no bottom, so "just a few" is easy to say. There is a clock at the top, and now <em>stop me</em>: pick a time before you start and the feed ends there.</li>
+				<li><b>#5 inconsistency-avoidance.</b> Your saves and your taste build up, and that makes it harder to walk away. One button in <em>tune</em> deletes all of it.</li>
+				<li><b>#15 social proof.</b> A few sources come sorted by votes or by what's trending. Set them to 0 and none of that is left.</li>
+				<li><b>#2 liking.</b> A plain little site that says "no trackers" is easy to trust. Don't take its word: <a href="https://github.com/GuySittingInChair/aishipped#check-that-the-live-site-is-this-source">check that the live site matches the source</a>.</li>
+				<li><b>#22 authority.</b> This page borrows a famous investor's name. He died in 2023 and never saw it.</li>
+			</ul>
+			<p class="dim">Not used, except inside the fake app above: streaks, countdowns, notifications, follower counts, crossed-out prices.</p>
+		</section>
+
 		<section>
 			<h2>where this comes from</h2>
 			<p>
@@ -388,6 +402,9 @@ import list from '../data/misjudgment.json';
 	.mg .verdict.hot { border-color: var(--red); }
 	.mg .verdict.hot h3 { color: var(--red); }
 	.mg :is(button, a):focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+	.mg .us { padding-left: 18px; max-width: 70ch; }
+	.mg .us li { margin-bottom: 10px; }
+	.mg .us b { color: var(--amber); font-weight: 600; }
 	.mg section { padding-top: 40px; }
 	@media (prefers-reduced-motion: reduce) { .mg .paper.out #receipt { animation: none; } }
 </style>
