@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import Mission from '../components/Mission.astro';
 import Flowcards from '../components/Flowcards.astro';
 import Pipeline from '../components/Pipeline.astro';
 import Checklist from '../components/Checklist.astro';
@@ -18,6 +19,7 @@ import Terminal from '../components/Terminal.astro';
 				it works, and how to unplug from it without spending money.
 			</p>
 			<nav>
+				<a href="#mission">00 the mission</a>
 				<a href="#surface">01 what it feeds</a>
 				<a href="#machine">02 the machine</a>
 				<a href="#unplug">03 unplug</a>
@@ -29,6 +31,7 @@ import Terminal from '../components/Terminal.astro';
 			</nav>
 		</header>
 
+		<Mission />
 		<Flowcards />
 		<Pipeline />
 		<Checklist />

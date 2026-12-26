@@ -8,6 +8,11 @@ try { snaps = readFileSync('public/data/manifest.json', 'utf8'); } catch {}
 
 
 const sources = [
+	['chaos', 'chaos', 'strange attractors: a one-line equation, fed its own answer half a million times, drawn by your computer. nobody has seen most of them before. tap to set one moving', 2],
+	['aliens', 'aliens of earth', 'real animals that look invented: comb jellies, glass frogs, sea slugs, mantis shrimp, slime moulds. photos from iNaturalist', 3],
+	['weird', 'weird wikipedia', "Wikipedia's own list of its strangest articles, each with the list's one-line joke", 3],
+	['growth', 'living patterns', 'two imaginary chemicals react on the card and grow coral, mazes and spots while you watch. tap to add a drop', 2],
+	['dario', 'dario', 'off by default: photos of Dario Amodei with cute lines about him. a fan thing by this site: not his words, and he has nothing to do with it', 0],
 	['art', 'art', 'public-domain paintings, prints and objects from the Cleveland Museum of Art and the Art Institute of Chicago, drawn by number', 3],
 	['nature', 'nature', 'the 10,000 most-voted wildlife photos on iNaturalist, identified by people who know, drawn by rank', 3],
 	['featured', 'wikipedia: best of', 'featured articles, pictures of the day, "did you know" and on-this-day, from a random day since 2016', 3],
@@ -65,6 +70,7 @@ const sources = [
 				<li><b>everything is credited and linked.</b> All of it comes from museums, Wikipedia, NASA and people who share their work openly.</li>
 				<li><b>it shows you the clock.</b> The time you've spent is at the top, and every chapter ends with a place to stop. Set <em>stop me</em> and the feed ends when you said it would.</li>
 			</ol>
+			<p class="friends">invite: <button id="darioBtn" aria-pressed="false">♡ dario amodei</button> <button id="billBtn" aria-pressed="false">♡ bill gates, poet of viruses</button></p>
 			<p class="seedline" id="seedLine" hidden></p>
 			<p class="keys">keys: <kbd>j</kbd>/<kbd>k</kbd> next/previous card · <kbd>s</kbd> save · <kbd>m</kbd> more like this · <kbd>x</kbd> not for me</p>
 		</header>
@@ -180,6 +186,7 @@ const sources = [
 	import { blockRegex } from '../data/block.mjs';
 	import * as SIG from '../lib/signals';
 	import * as T from '../lib/taste';
+	import { DARIO_PHOTOS, DARIO_LINES, BILL_PHOTOS, BILL_POEMS } from '../lib/friends';
 	type Card = {
 		id: string;
 		src: string;
@@ -195,6 +202,7 @@ const sources = [
 		extra?: [string, string];
 		credit?: string;
 		draw?: (c: HTMLCanvasElement) => void;
+		note?: string; // a small line under the body
 		embed?: string;
 		batch?: string; // which fetch it came from, for the why note
 		no?: string; // its number in its collection, shown on the card: "№ k of TOTAL · what k means there"
@@ -271,7 +279,7 @@ const sources = [
 	const order: Order = okOrder(params.get('order')) && !(params.get('order') === 'shuffle' && SEED === null) ? params.get('order') as Order : SEED !== null ? 'shuffle' : (() => { const o = load<string>(ORDER_KEY, 'drawn'); return o === 'az' ? 'az' : 'drawn'; })();
 	const privateMode = load<boolean>(PRIV_KEY, false);
 	const fixedData = SEED !== null || privateMode; // only this site's own saved copies
-	const FIXED_SRC = new Set(['nature', 'featured', 'history', 'art', 'photos', 'books', 'design', 'curious', 'europe', 'gutenberg', 'poems', 'cyber', 'random', 'travel']);
+	const FIXED_SRC = new Set(['nature', 'featured', 'history', 'art', 'photos', 'books', 'design', 'curious', 'europe', 'gutenberg', 'poems', 'cyber', 'random', 'travel', 'chaos', 'growth', 'dario']);
 	const unseen = (id: string) => SEED !== null || !seen.has(id);
 	// private mode: pictures come through this site (api/img.js), so the museum sees this site, not you
 	const pic = (u?: string) => (u && privateMode && /^https:\/\//.test(u) ? `/api/img?u=${encodeURIComponent(u)}` : u);
@@ -374,8 +382,10 @@ const sources = [
 	const strictBox = document.getElementById('strict') as HTMLInputElement;
 	strictBox.checked = load<boolean>(ST_KEY, true);
 	const checkable = (c: Card) => [c.title, c.sub, c.body, c.imgAlt].filter(Boolean).join(' ').length >= 25;
-	const blocked = (c: Card) => (strictBox.checked && !checkable(c))
-		|| (!!blockRe && blockRe.test([c.title, c.sub, c.body, c.imgAlt, c.credit, c.extra?.[1]].filter(Boolean).join(' \n ')));
+	// Dario and Bill only ever appear because you pressed their button, so the never-show list doesn't apply to them
+	const invited = (id: string) => /^(dario|bill):/.test(id);
+	const blocked = (c: Card) => !invited(c.id) && ((strictBox.checked && !checkable(c))
+		|| (!!blockRe && blockRe.test([c.title, c.sub, c.body, c.imgAlt, c.credit, c.extra?.[1]].filter(Boolean).join(' \n '))));
 
 	// ---- sources ------------------------------------------------------------
 
@@ -663,7 +673,21 @@ const sources = [
 	};
 	// seeded and private mode: every short poem is in this site's weekly copy, 30 to a file
 	const POEMS_COPY = copyList('poems', 30, (x) => (x ? poemCard(x) : null), "PoetryDB's short poems (4–40 lines), all of them, in this site's weekly copy");
-	const poems = () => numbered(fixedData ? POEMS_COPY : POEMS);
+	// Bill's verses about viruses (src/lib/friends.ts) sit among the poems when his button is on: two of his to every batch
+	const BILL_KEY = 'aishipped.feed.bill';
+	let billOn = load<boolean>(BILL_KEY, false);
+	const pairs = <A, B>(a: A[], b: B[]) => a.flatMap((x, i) => b.map((y, j) => ({ x, y, i, j })));
+	const billCards = (want = 2) => fromList(pairs(BILL_POEMS, BILL_PHOTOS), ({ x: [title, verse, fact], y: p, i, j }): Card | null => {
+		const id = `bill:${i}-${j}`;
+		return unseen(id) ? { id, src: 'poems', title, sub: 'starring Bill Gates · verse by this site, not his words', body: verse, verse: true, note: `true: ${fact}`, img: p.img, imgAlt: 'Bill Gates', link: p.page, linkText: 'wikimedia commons', credit: p.credit } : null;
+	}, () => 'every pairing of a virus poem and a photo', want);
+	const poems = async () => {
+		const plain = await numbered(fixedData ? POEMS_COPY : POEMS).catch((e) => { if (!billOn) throw e; return [] as Card[]; });
+		if (!billOn) return plain;
+		const his = await billCards().catch(() => [] as Card[]);
+		if (!plain.length && !his.length) throw new Error('no poems');
+		return his.slice(0, 1).concat(plain.slice(0, 3), his.slice(1), plain.slice(3));
+	};
 
 	const COMMONS = 'https://commons.wikimedia.org/w/api.php';
 	// every Featured Picture, listed by page ID when this site is built (scripts/numbers.mjs)
@@ -1276,6 +1300,165 @@ const sources = [
 	};
 	const records = () => numbered(RECORDS);
 
+	// ---- dario ----------------------------------------------------------------------------
+	const dario = (want = 3) => fromList(pairs(DARIO_LINES, DARIO_PHOTOS), ({ x: line, y: p, i, j }): Card | null => {
+		const id = `dario:${i}-${j}`;
+		return unseen(id) ? { id, src: 'dario', title: line, sub: 'Dario Amodei, appreciated · words by this site, not him', img: p.img, imgAlt: 'Dario Amodei', link: p.page, linkText: 'wikimedia commons', credit: p.credit } : null;
+	}, () => 'every pairing of a line and a photo', want);
+
+	// ---- chaos: strange attractors, drawn here ----------------------------------------------
+	// Item k of 4,294,967,296 is a picture: k picks one of three equations and its four constants. Start anywhere,
+	// put the point in, get the next point out, half a million times, and count how often each pixel is hit.
+	// Constants that settle on a few dots or a thin loop are thrown away and drawn again.
+	type Map2 = { name: string; eq: (p: number[]) => string; f: (x: number, y: number, p: number[]) => [number, number] };
+	const { sin, cos } = Math;
+	const n3 = (v: number) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(3);
+	const consts = (p: number[]) => `a = ${n3(p[0])}, b = ${n3(p[1])}, c = ${n3(p[2])}, d = ${n3(p[3])}`;
+	const MAPS: Map2[] = [
+		{ name: 'Clifford attractor', eq: (p) => `x → sin(a·y) + c·cos(a·x)\ny → sin(b·x) + d·cos(b·y)\n${consts(p)}`, f: (x, y, [a, b, c, d]) => [sin(a * y) + c * cos(a * x), sin(b * x) + d * cos(b * y)] },
+		{ name: 'de Jong attractor', eq: (p) => `x → sin(a·y) − cos(b·x)\ny → sin(c·x) − cos(d·y)\n${consts(p)}`, f: (x, y, [a, b, c, d]) => [sin(a * y) - cos(b * x), sin(c * x) - cos(d * y)] },
+		{ name: 'Svensson attractor', eq: (p) => `x → d·sin(a·x) − sin(b·y)\ny → c·cos(a·x) + cos(b·y)\n${consts(p)}`, f: (x, y, [a, b, c, d]) => [d * sin(a * x) - sin(b * y), c * cos(a * x) + cos(b * y)] },
+	];
+	// how strongly red, green and blue fade with depth: small numbers glow, large ones only light the densest parts
+	const GLOWS = [[2.6, 1.3, 0.6], [0.6, 1.5, 2.6], [1.9, 0.65, 1.2], [0.7, 2.4, 0.95], [0.95, 0.85, 2.4], [2.2, 0.75, 0.7], [0.65, 1.1, 0.9]];
+	function chaosCard(k: number): Card | null {
+		let s = k >>> 0; // constants from k alone, so № k is always the same picture
+		const u = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+		const m = MAPS[Math.floor(u() * MAPS.length)];
+		const p = Array.from({ length: 4 }, () => +((u() < 0.5 ? -1 : 1) * (0.7 + 1.7 * u())).toFixed(3));
+		const glow = GLOWS[Math.floor(u() * GLOWS.length)];
+		// a quick look: where it lives, and how much of that space it fills
+		let x = 0.1, y = 0.1, x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+		const pts: [number, number][] = [];
+		for (let i = 0; i < 12000; i++) { [x, y] = m.f(x, y, p); if (i > 200) { pts.push([x, y]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+		if (x1 - x0 < 0.8 || y1 - y0 < 0.8) return null;
+		const cells = new Set(pts.map(([a, b]) => Math.floor(((a - x0) / (x1 - x0)) * 59.99) * 60 + Math.floor(((b - y0) / (y1 - y0)) * 59.99)));
+		if (cells.size < 1100) return null;
+		const draw = (cv: HTMLCanvasElement) => {
+			const S = 640, g = cv.getContext('2d')!;
+			cv.width = cv.height = S; cv.classList.add('chaos');
+			cv.setAttribute('role', 'button'); cv.tabIndex = 0; cv.setAttribute('aria-label', `${m.name}, a glowing curve. press to set it moving`);
+			const hits = new Uint32Array(S * S), px = g.createImageData(S, S);
+			const zoom = (S * 0.9) / Math.max(x1 - x0, y1 - y0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+			const paint = (q: number[], n: number) => {
+				hits.fill(0);
+				let a = 0.1, b = 0.1, top = 1;
+				for (let i = 0; i < n; i++) {
+					[a, b] = m.f(a, b, q);
+					const i0 = (S / 2 + (a - mx) * zoom) | 0, j0 = (S / 2 + (b - my) * zoom) | 0;
+					if (i > 50 && i0 >= 0 && i0 < S && j0 >= 0 && j0 < S) { const h = ++hits[j0 * S + i0]; if (h > top) top = h; }
+				}
+				// brightness by the log of the count; the cap keeps a few very hot pixels from dimming the rest
+				const L = Math.log(1 + Math.min(top, (n / (S * S)) * 60 + 4));
+				const shade = glow.map((e) => Uint8Array.from({ length: 256 }, (_, v) => 255 * (v / 255) ** e));
+				for (let i = 0; i < hits.length; i++) {
+					const v = hits[i] ? Math.min(255, (255 * Math.log(1 + hits[i])) / L) | 0 : 0;
+					px.data[i * 4] = Math.max(7, shade[0][v]); px.data[i * 4 + 1] = Math.max(8, shade[1][v]); px.data[i * 4 + 2] = Math.max(10, shade[2][v]); px.data[i * 4 + 3] = 255;
+				}
+				g.putImageData(px, 0, 0);
+			};
+			paint(p, 500000);
+			let moving = false, t = 0;
+			const frame = () => {
+				const r = cv.getBoundingClientRect();
+				if (!moving) return;
+				if (!cv.isConnected || document.hidden || r.bottom < 0 || r.top > innerHeight) { moving = false; return; } // never runs unseen
+				t += 0.012;
+				paint(p.map((v, i) => v + 0.14 * sin(t * (1 + i * 0.37))), 150000);
+				requestAnimationFrame(frame);
+			};
+			const toggle = () => { moving = !moving; if (moving) requestAnimationFrame(frame); };
+			cv.addEventListener('click', toggle);
+			cv.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+		};
+		return { id: `chaos:${k}`, src: 'chaos', title: m.name, sub: 'drawn just now on your device · tap it to set it moving', body: m.eq(p), draw, link: 'https://en.wikipedia.org/wiki/Attractor#Strange_attractor', linkText: 'wikipedia: what is this', credit: 'made by an equation: nobody owns it' };
+	}
+	const CHAOS: Numbered = { of: async () => 4294967296, per: 6, get: async (ks) => ks.map(chaosCard), what: () => 'one number, one picture' };
+	const chaos = () => numbered(notShownBefore(CHAOS), 3);
+
+	// ---- aliens of earth: the most-voted photos of the strangest animals on iNaturalist ------------------
+	const ALIENS: [number, string][] = [[51508, 'comb jelly'], [152823, 'siphonophore: a colony that acts as one animal'], [47113, 'nudibranch, a sea slug'], [47458, 'octopus'], [67961, 'cuttlefish'], [48332, 'true jellyfish'], [49796, 'mantis shrimp'], [61542, 'anglerfish and frogfish'], [49106, 'seahorse family'], [21218, 'glass frog'], [48139, 'jumping spider'], [49024, 'treehopper'], [84165, 'slug moth'], [47684, 'slime mould: not animal, plant or fungus']];
+	const DEEP = 300;
+	const ALIEN_LIST: Numbered = {
+		of: async () => ALIENS.length * DEEP, per: 5,
+		get: (ks) => each(ks, async (k) => {
+			const [taxon, kind] = ALIENS[Math.floor((k - 1) / DEEP)];
+			const c = natureCard((await getJSON(`${INAT}?${qs({ taxon_id: taxon, quality_grade: 'research', photos: 'true', order_by: 'votes', per_page: 1, page: ((k - 1) % DEEP) + 1 })}`)).results[0]);
+			return c && { ...c, src: 'aliens', sub: [kind, c.sub].filter(Boolean).join(' · ') };
+		}),
+		what: (k) => `the № ${fmt(((k - 1) % DEEP) + 1)} most voted photo of its group on iNaturalist (${ALIENS.length} strange groups, top ${DEEP} of each)`,
+	};
+	const aliens = () => numbered(notShownBefore(ALIEN_LIST), 5);
+
+	// ---- weird wikipedia: the list is kept on this site (scripts/numbers.mjs), the article is fetched live ------
+	const weirdMeta = once(() => getJSON('/numbers/weird.json', 8000) as Promise<{ total: number; per: number }>);
+	const weirdFiles = new Map<number, () => Promise<[string, string][]>>();
+	const weirdFile = (i: number) => { if (!weirdFiles.has(i)) weirdFiles.set(i, once(() => getJSON(`/numbers/weird-${i}.json`, 8000))); return weirdFiles.get(i)!(); };
+	const WEIRD: Numbered = {
+		of: async () => (await weirdMeta()).total, per: 5,
+		get: async (ks) => { const { per } = await weirdMeta(); return each(ks, async (k) => {
+			const [title, joke] = (await weirdFile(Math.floor((k - 1) / per)))[(k - 1) % per];
+			const c = (await wikiQuery({ titles: title, redirects: 1 }, 'weird'))[0];
+			return c?.body ? { ...c, sub: joke } : null;
+		}); },
+		what: () => "Wikipedia's list of unusual articles, in the list's order",
+	};
+	const weird = () => numbered(notShownBefore(WEIRD), 5);
+
+	// ---- living patterns: a chemical reaction, run here while you watch ----------------------
+	// Gray–Scott: two imaginary chemicals on a grid. B eats A and makes more B; A is topped up at rate F, B is taken
+	// away at rate F + k. Those two small numbers decide whether it grows spots, coral or a maze. k (the card's
+	// number) picks the recipe, the colours and where the first drops fall. It only runs while it is on screen.
+	const RECIPES: [string, number, number][] = [['coral', 0.0545, 0.062], ['a maze', 0.029, 0.057], ['spots that split like cells', 0.0367, 0.0649], ['fingerprints', 0.037, 0.06], ['worms and holes', 0.039, 0.058], ['restless spots', 0.025, 0.06]];
+	function growthCard(k: number): Card {
+		const [what, F, K] = RECIPES[(k - 1) % RECIPES.length];
+		const glow = GLOWS[Math.floor((k - 1) / RECIPES.length) % GLOWS.length];
+		let s = k * 48271 % 2147483647;
+		const u = () => (s = (s * 48271) % 2147483647) / 2147483647;
+		const draw = (cv: HTMLCanvasElement) => {
+			const n = 180, g = cv.getContext('2d')!;
+			cv.width = cv.height = n; cv.classList.add('growth');
+			cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', `a pattern growing: ${what}`);
+			let A = new Float32Array(n * n).fill(1), B = new Float32Array(n * n), A2 = new Float32Array(n * n), B2 = new Float32Array(n * n);
+			const drop = (x: number, y: number, r = 4) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r) { const at = ((y + j + n) % n) * n + ((x + i + n) % n); A[at] = 0.5; B[at] = 0.25 + 0.1 * u(); } };
+			for (let i = 0; i < 9; i++) drop(Math.floor(u() * n), Math.floor(u() * n), 3 + Math.floor(u() * 4));
+			const px = g.createImageData(n, n), shade = glow.map((e) => Uint8Array.from({ length: 256 }, (_, v) => 255 * (v / 255) ** e));
+			const react = () => {
+				for (let y = 0; y < n; y++) {
+					const up = ((y + n - 1) % n) * n, dn = ((y + 1) % n) * n, me = y * n;
+					for (let x = 0; x < n; x++) {
+						const l = x ? x - 1 : n - 1, r = x === n - 1 ? 0 : x + 1, c = me + x, a = A[c], b = B[c], abb = a * b * b;
+						A2[c] = a + (0.2 * (A[me + l] + A[me + r] + A[up + x] + A[dn + x]) + 0.05 * (A[up + l] + A[up + r] + A[dn + l] + A[dn + r]) - a) - abb + F * (1 - a);
+						B2[c] = b + 0.5 * (0.2 * (B[me + l] + B[me + r] + B[up + x] + B[dn + x]) + 0.05 * (B[up + l] + B[up + r] + B[dn + l] + B[dn + r]) - b) + abb - (K + F) * b;
+					}
+				}
+				[A, A2] = [A2, A]; [B, B2] = [B2, B];
+			};
+			const paint = () => {
+				for (let i = 0; i < B.length; i++) { const v = Math.min(255, B[i] * 680) | 0; px.data[i * 4] = Math.max(7, shade[0][v]); px.data[i * 4 + 1] = Math.max(8, shade[1][v]); px.data[i * 4 + 2] = Math.max(10, shade[2][v]); px.data[i * 4 + 3] = 255; }
+				g.putImageData(px, 0, 0);
+			};
+			for (let i = 0; i < 200; i++) react();
+			paint();
+			let steps = 0, running = false;
+			const frame = () => {
+				if (!running) return;
+				for (let i = 0; i < 14; i++) react();
+				paint();
+				if ((steps += 14) > 12000) { running = false; return; } // grown: rest, until a tap wakes it
+				requestAnimationFrame(frame);
+			};
+			const go = () => { if (!running && steps <= 12000) { running = true; requestAnimationFrame(frame); } };
+			new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) go(); else running = false; }).observe(cv);
+			cv.addEventListener('click', (e) => { const r = cv.getBoundingClientRect(); drop(Math.floor(((e.clientX - r.left) / r.width) * n), Math.floor(((e.clientY - r.top) / r.height) * n), 6); steps = Math.min(steps, 8000); go(); });
+		};
+		return { id: `growth:${k}`, src: 'growth', title: `growing: ${what}`, sub: 'a chemical reaction, running on your device · tap to add a drop',
+			body: `A → A + ∇²A − A·B² + F·(1 − A)\nB → B + ½∇²B + A·B² − (F + k)·B\nF = ${F}, k = ${K}\nAlan Turing guessed in 1952 that rules like this paint the spots and stripes on animals.`,
+			draw, link: 'https://en.wikipedia.org/wiki/Reaction%E2%80%93diffusion_system', linkText: 'wikipedia: what is this', credit: 'made by an equation: nobody owns it' };
+	}
+	const GROWTH: Numbered = { of: async () => 1000000, per: 2, get: async (ks) => ks.map(growthCard), what: () => 'one number, one recipe, one set of first drops' };
+	const growth = () => numbered(notShownBefore(GROWTH), 2);
+
 	// ---- security: downloaded and screened at build time (scripts/snapshot.mjs) ----
 	// the three catalogues are in this site's weekly copy in full, 25 to a file, so the copy is the numbering
 	const CYBER = copyList('cyber', 25, (c) => (c ? { ...c, src: 'cyber' } : null), "this site's weekly copy of three security catalogues (CISA Known Exploited Vulnerabilities, MITRE ATT&CK, MITRE CAPEC), in saved order");
@@ -1293,6 +1476,7 @@ const sources = [
 	// whole collections, so uncurated mode uses the same fill for them
 	const RAW: Record<string, (() => Promise<Card[]>) | null> = {
 		featured: null, today: null, hn: null, fedi: null, space: null, amour: null,
+		aliens: null, weird: null, // groups and lists somebody chose
 		nature: () => numbered(NATURE_ALL),
 		photos: () => numbered(PHOTOS_ALL),
 		met: () => numbered(MET_ALL),
@@ -1306,7 +1490,7 @@ const sources = [
 		document.getElementById('tune')!.classList.toggle('raw', rawBox.checked);
 	});
 
-	const fills: Record<string, () => Promise<Card[]>> = { art, nature, featured, random, space, poems, hn, amour, design, curious, europe, travel, films, today, nasa, photos, met, gutenberg, records, cyber, history: historySource, books, planet, fedi };
+	const fills: Record<string, () => Promise<Card[]>> = { chaos, aliens, weird, growth, dario: () => dario(), art, nature, featured, random, space, poems, hn, amour, design, curious, europe, travel, films, today, nasa, photos, met, gutenberg, records, cyber, history: historySource, books, planet, fedi };
 	for (const input of document.querySelectorAll<HTMLInputElement>('#tune input[data-src]')) {
 		const id = input.dataset.src!;
 		SOURCES[id] = { name: input.closest('label')!.querySelector('.name')!.firstChild!.textContent!.trim(), fill: fills[id], queue: [], fails: 0 };
@@ -1421,7 +1605,7 @@ const sources = [
 		setBlock(blockBox.value);
 		// drop anything already on screen or queued that now matches
 		for (const s of Object.values(SOURCES)) s.queue = s.queue.filter((c) => !blocked(c));
-		for (const el of stream.querySelectorAll<HTMLElement>('.card')) if (el.dataset.blockText && blockRe?.test(el.dataset.blockText)) el.remove();
+		for (const el of stream.querySelectorAll<HTMLElement>('.card')) if (el.dataset.blockText && !invited(el.dataset.id ?? '') && blockRe?.test(el.dataset.blockText)) el.remove();
 	};
 	blockBox.addEventListener('change', applyBlock);
 	document.getElementById('resetBlock')!.addEventListener('click', () => { blockBox.value = DEFAULT_BLOCK; applyBlock(); });
@@ -1526,7 +1710,7 @@ const sources = [
 	const sigReady = SIG.all().then((x) => { signals = x; });
 	SIG.onChange(async () => { sigOn = SIG.loadOn(); signals = await SIG.all(); profileDirty = true; });
 	async function signal(kind: T.Kind, card: Card, extra: Partial<T.Signal> = {}) {
-		if (!sigOn[kind] || card.draw) return null; // drawn cards (charts, maps made here) have nothing to learn from
+		if (!sigOn[kind]) return null;
 		const s: T.Signal = { at: Date.now(), kind, card: card.id, src: card.src, title: card.title.slice(0, 200), text: cardText(card).slice(0, 600), ...extra };
 		const id = await SIG.add(s);
 		if (id != null) s.id = id;
@@ -1769,6 +1953,7 @@ const sources = [
 			art.append(b);
 			requestAnimationFrame(() => { if (b.scrollHeight > b.clientHeight + 4) b.classList.add('clamped'); });
 		}
+		if (card.note) art.append(el('p', 'note', card.note));
 
 		const foot = el('p', 'foot');
 		foot.append(link(card.link, `open on ${card.linkText ?? 'source'} ↗`));
@@ -1776,12 +1961,10 @@ const sources = [
 		const star = el('button', 'save', isSaved(card.id) ? '★ saved' : '☆ save');
 		star.addEventListener('click', () => toggleSave(card, star));
 		foot.append(star);
-		if (!card.draw) {
-			const nope = el('button', 'nope', '✕ not for me');
-			nope.title = 'hide this card and count it against your taste (undo is right there)';
-			nope.addEventListener('click', () => notForMe(card, art));
-			foot.append(nope);
-		}
+		const nope = el('button', 'nope', '✕ not for me');
+		nope.title = 'hide this card and count it against your taste (undo is right there)';
+		nope.addEventListener('click', () => notForMe(card, art));
+		foot.append(nope);
 		if (card.more && !privateMode) {
 			const more = el('button', 'more', '↳ more like this');
 			more.addEventListener('click', async () => {
@@ -2085,6 +2268,38 @@ const sources = [
 	document.getElementById('tune')!.classList.toggle('raw', isRaw());
 	if (SEED === null) for (const id of Object.keys(SOURCES)) if (weights()[id] > 0 && enabled(id)) refill(id);
 
+	// ---- guests: dario and bill -------------------------------------------------
+	// Dario is a source like any other (his slider is in tune); Bill joins the poems, turning them on if they were off.
+	// Pressing a button also puts one card at the top right away; pressing again takes them off the page.
+	{
+		const slider = (id: string) => sliders.find((s) => s.dataset.src === id)!;
+		const dBtn = document.getElementById('darioBtn')!, bBtn = document.getElementById('billBtn')!;
+		const show = () => { dBtn.setAttribute('aria-pressed', String(+slider('dario').value > 0)); bBtn.setAttribute('aria-pressed', String(billOn && +slider('poems').value > 0)); };
+		const hello = async (cards: Promise<Card[]>) => { const c = (await cards.catch(() => [])).find((x) => !blocked(x)); if (c) stream.prepend(render(c, 'you just invited them')); };
+		const clear = (id: string, prefix: string) => {
+			SOURCES[id].queue = SOURCES[id].queue.filter((c) => !c.id.startsWith(prefix));
+			for (const a of stream.querySelectorAll<HTMLElement>('.card')) if (a.dataset.id?.startsWith(prefix)) a.remove();
+		};
+		dBtn.addEventListener('click', () => {
+			const on = !+slider('dario').value;
+			slider('dario').value = on ? '2' : '0'; saveWeights(); show();
+			if (on) hello(dario(1)); else clear('dario', 'dario:');
+		});
+		bBtn.addEventListener('click', () => {
+			const wasOn = billOn && +slider('poems').value > 0;
+			billOn = !wasOn; store(BILL_KEY, billOn);
+			if (billOn) {
+				if (!+slider('poems').value) { slider('poems').value = '2'; saveWeights(); }
+				SOURCES.poems.queue = []; SOURCES.poems.fails = 0; // so he turns up in the very next batch
+				hello(billCards(1));
+			} else clear('poems', 'bill:');
+			show();
+		});
+		for (const s of sliders) s.addEventListener('input', show);
+		document.getElementById('resetTune')!.addEventListener('click', show);
+		show();
+	}
+
 	// ---- order buttons, seed line, private mode, forget everything ----
 	const setURL = (p: Record<string, string | null>) => {
 		const u = new URL(location.href);
@@ -2212,8 +2427,13 @@ const sources = [
 	:global(.card iframe) { display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; }
 	:global(.card canvas) {
 		display: block; width: calc(100% + 32px); margin: 0 -16px 12px;
-		image-rendering: pixelated; aspect-ratio: 240 / 150;
+		aspect-ratio: 1; cursor: pointer;
 	}
+	:global(.card.src-chaos .body) { font-size: 0.82rem; color: var(--dim); }
+	:global(.card .note) { margin: 0 0 10px; font-size: 0.78rem; color: var(--dim); }
+	.friends { font-size: 0.85rem; color: var(--dim); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+	.friends button { font: inherit; background: none; color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+	.friends button[aria-pressed='true'] { border-color: #ff9ecb; color: #ff9ecb; }
 	:global(.card h3) { margin: 0 0 2px; font-size: 1.1rem; }
 	:global(.card .sub) { color: var(--amber); font-size: 0.82rem; margin: 0 0 8px; }
 	:global(.card .body) {

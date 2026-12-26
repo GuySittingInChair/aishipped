@@ -1,0 +1,35 @@
+---
+// Each line is a promise the site already keeps, with the place to check it.
+const mission = [
+	{ say: 'your attention belongs to you.', how: 'Anything that wants some should say what for, and give it back when you ask.' },
+	{ say: 'show how the machine works, in plain words.', how: 'It runs on incentives, not villains. Once you can see the incentive, the trick loses most of its grip.', at: ['#machine', 'the machine'] },
+	{ say: 'free should mean free.', how: 'No account, no ads, no trial that turns into a bill. Every step on the unplug list costs nothing.', at: ['#unplug', 'unplug'] },
+	{ say: 'you should be the algorithm.', how: 'In our feed you set the sliders, and every card tells you exactly why it is there.', at: ['/feed', 'the feed'] },
+	{ say: 'what you like is your business.', how: 'What you save, skip and linger on stays in your browser. You can read all of it and delete all of it.', at: ['/signals', 'my signals'] },
+	{ say: 'everything good has an end.', how: 'Pick a time and the feed really stops. A good page is happy to see you leave.', at: ['/feed', 'stop me'] },
+	{ say: 'send people somewhere better.', how: 'Museums, libraries, old films, whole books: the good internet is still there. Every card links to it.', at: ['/feed', 'go look'] },
+	{ say: "don't take our word for it.", how: 'The code is public, and you can check that the live site matches it. We ran our own list of tricks on ourselves too.', at: ['/munger', 'the trap'] },
+];
+---
+
+<section id="mission">
+	<h2>the mission</h2>
+	<p class="lede">What this site is for, and what it holds itself to.</p>
+	<ol>
+		{mission.map((m) => (
+			<li>
+				<b>{m.say}</b>
+				<span>{m.how}{m.at && <> <a href={m.at[0]}>{m.at[1]} →</a></>}</span>
+			</li>
+		))}
+	</ol>
+</section>
+
+<style>
+	ol { list-style: none; counter-reset: m; margin: 0 0 40px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px 32px; }
+	li { counter-increment: m; display: grid; grid-template-columns: 2.4em 1fr; align-content: start; }
+	li::before { content: counter(m, decimal-leading-zero); color: var(--dim); grid-row: span 2; }
+	b { color: var(--amber); font-weight: 600; }
+	span { font-size: 0.9rem; }
+	a { white-space: nowrap; }
+</style>

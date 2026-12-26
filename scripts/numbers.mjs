@@ -10,6 +10,7 @@
 //   wellcome-N.txt        Wellcome Collection images with an open licence (public domain mark, CC0, CC BY) and a
 //                         title, from its full weekly catalogue download, sorted by image ID, 10,000 per file
 //   vam-max.json          the highest V&A object number (O1, O2, …) in use; the feed draws O-numbers up to it
+//   weird-N.json          Wikipedia's own list of its unusual articles, with the list's one-line joke for each, 500 per file
 // Run: node scripts/numbers.mjs   (the weekly snapshot workflow runs it too)
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createGunzip } from 'node:zlib';
@@ -224,7 +225,38 @@ async function gutenberg() {
 	console.log(`numbers: gutenberg ${books.size} texts up to eBook #${top} (${blocked} on the never-show list), ${files} files`);
 }
 
-const jobs = { commons, loc, records, wellcome, vam, gutenberg };
+// ---- Wikipedia's "Unusual articles" list ------------------------------------------------------------
+// The list is a page made of subpages; each table row is an article and a dry one-line comment on it.
+async function weird() {
+	const { blockRegex } = await import('../src/data/block.mjs');
+	const { readFile } = await import('node:fs/promises');
+	const BLOCK = blockRegex(await readFile(new URL('../src/data/blocklist.txt', import.meta.url), 'utf8'));
+	const raw = async (t) => {
+		const r = await fetch(`https://en.wikipedia.org/w/index.php?action=raw&title=${encodeURIComponent(t)}`, { headers: UA, signal: AbortSignal.timeout(60000) });
+		if (!r.ok) throw new Error(`${r.status} ${t}`);
+		return r.text();
+	};
+	const clean = (t) => t.replace(/<!--[\s\S]*?-->/g, '').replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g, '').replace(/<[^>]+>/g, ' ')
+		.replace(/\{\{spnd?\}\}|\{\{snd\}\}/g, ' – ').replace(/\{\{[^{}]*\}\}/g, '').replace(/\{\{[^{}]*\}\}/g, '')
+		.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/\[https?:\S+ ([^\]]*)\]/g, '$1').replace(/'{2,}/g, '').replace(/&nbsp;/g, ' ').replace(/&ndash;/g, '–').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+	const subs = [...(await raw('Wikipedia:Unusual articles')).matchAll(/^\{\{(\/[^}|]+)\}\}/gm)].map((m) => m[1].trim());
+	// the never-show list is about subjects; this list also needs its bawdy corner left out
+	const RUDE = /sex|penis|penile|phall|genital|testic|scrot|vagin|vulva|breast|nipple|nude|naked|porn|orgy|orgasm|erotic|masturb|prostitut|brothel|fetish|condom|incest|bestial|necrophil|rape|fuck|shit|cunt|fart|feces|faeces|excrement|defecat|semen|ejaculat|intercourse|castrat|suicid|fetus|foetus|cannibal|lynch|massacre|genocid|slur|racis|eugenic/i;
+	const list = new Map();
+	for (const s of subs) for (const row of (await raw('Wikipedia:Unusual articles' + s)).split(/^\|-.*$/m)) {
+		const m = /^\|[^\n]*?\[\[([^\]|#]+)[^\]]*\]\][^\n]*\n\|\s*(?:width="?\d+%"?\s*\|)?([\s\S]*)$/m.exec(row.trim());
+		if (!m || /^(File|Image|Category|Wikipedia):/i.test(m[1])) continue;
+		const joke = clean(m[2].split(/\n(?:\||\})/)[0]);
+		if (joke.length > 8 && joke.length < 400 && !BLOCK.test(`${m[1]} \n ${joke}`) && !RUDE.test(`${m[1]} ${joke}`)) list.set(m[1].trim(), joke);
+	}
+	if (list.size < 1000) throw new Error(`only ${list.size} unusual articles: keeping last week's copy`);
+	const all = [...list], PER = 500, files = Math.ceil(all.length / PER);
+	for (let i = 0; i < files; i++) await writeFile(new URL(`weird-${i}.json`, out), JSON.stringify(all.slice(i * PER, (i + 1) * PER)));
+	await writeFile(new URL('weird.json', out), JSON.stringify({ total: all.length, per: PER, files }));
+	console.log(`numbers: ${all.length} unusual articles from ${subs.length} lists, ${files} files`);
+}
+
+const jobs = { commons, loc, records, wellcome, vam, gutenberg, weird };
 const only = process.argv.slice(2);
 for (const [name, fn] of Object.entries(jobs)) {
 	if (only.length && !only.includes(name)) continue;
